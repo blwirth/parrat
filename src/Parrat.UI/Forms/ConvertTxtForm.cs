@@ -16,6 +16,20 @@ public class ConvertTxtForm : ParratFormBase
     private const string MissingText = "(missing)";
 
     private static readonly Color MissingBackColor = Color.FromArgb(255, 228, 196);
+    private static readonly Color MissingSelectedBackColor = Color.FromArgb(150, 80, 0);
+    private static readonly Color EditedBackColor = Color.FromArgb(208, 230, 255);
+    private static readonly Color EditedSelectedBackColor = Color.FromArgb(0, 60, 130);
+
+    /// <summary>The grid columns that can be corrected by hand, and the field each one holds.</summary>
+    private static readonly Dictionary<string, (PathologyTextField Field, string Label)> EditableColumns = new()
+    {
+        ["PatientName"] = (PathologyTextField.PatientName, "Patient name"),
+        ["MRN"] = (PathologyTextField.MedicalRecordNumber, "MRN"),
+        ["DOB"] = (PathologyTextField.BirthDate, "DOB"),
+        ["Sex"] = (PathologyTextField.Sex, "Sex"),
+        ["PathReportID"] = (PathologyTextField.PathReportID, "Path report ID"),
+        ["SpecimenDate"] = (PathologyTextField.SpecimenDate, "Specimen date")
+    };
     private static readonly Color StatusBusy = Color.FromArgb(0, 0, 170);
     private static readonly Color StatusGood = Color.FromArgb(0, 110, 0);
     private static readonly Color StatusWarn = Color.FromArgb(150, 80, 0);
@@ -40,6 +54,8 @@ public class ConvertTxtForm : ParratFormBase
     private PathologyTextPreview? _preview;
     private bool _suppressFacilityReload;
     private bool _facilityDetected;
+    private bool _hasUnsavedEdits;
+    private Font? _editedFont;
 
     public ConvertTxtForm(IConvertTxtService convertTxtService, IParratLogger logger)
     {
@@ -73,6 +89,8 @@ public class ConvertTxtForm : ParratFormBase
     /// </summary>
     private void LoadNewFile()
     {
+        if (!ConfirmDiscardEdits()) return;
+
         var detected = _convertTxtService.DetectFacility(_txtInput.Text.Trim().Trim('"'));
         _facilityDetected = detected != null && SelectFacility(detected);
         LoadAndPreview();
@@ -157,6 +175,13 @@ public class ConvertTxtForm : ParratFormBase
         {
             if (_suppressFacilityReload) return;
 
+            if (!ConfirmDiscardEdits())
+            {
+                // Put the dropdown back on the facility the cases were parsed with.
+                if (_preview != null) SelectFacility(_preview.FacilityName);
+                return;
+            }
+
             // Chosen by hand from here on.
             _facilityDetected = false;
             if (!string.IsNullOrWhiteSpace(_txtInput.Text))
@@ -195,7 +220,6 @@ public class ConvertTxtForm : ParratFormBase
         {
             Name = "gridCases",
             Dock = DockStyle.Fill,
-            ReadOnly = true,
             AllowUserToAddRows = false,
             AllowUserToDeleteRows = false,
             AllowUserToResizeRows = false,
@@ -207,7 +231,9 @@ public class ConvertTxtForm : ParratFormBase
             BackgroundColor = SystemColors.Window,
             AccessibleName = "Parsed cases"
         };
-        _gridCases.Columns.Add(new DataGridViewTextBoxColumn { Name = "CaseNum", HeaderText = "Case #", ValueType = typeof(int) });
+        // Keeps each header on one line; wrapped headers let the columns size narrower than their titles.
+        _gridCases.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        _gridCases.Columns.Add(new DataGridViewTextBoxColumn { Name = "CaseNum", HeaderText = "Case #", ValueType = typeof(int), ReadOnly = true });
         _gridCases.Columns.Add("PatientName", "Patient Name");
         _gridCases.Columns.Add("MRN", "MRN");
         _gridCases.Columns.Add("DOB", "DOB");
@@ -219,16 +245,25 @@ public class ConvertTxtForm : ParratFormBase
             Name = "TextLines",
             HeaderText = "Text Lines",
             ValueType = typeof(int),
+            ReadOnly = true,
             // Takes whatever width is left, so the grid only scrolls sideways
             // when the columns genuinely do not fit.
             AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill,
             MinimumWidth = 80
         });
         _gridCases.SelectionChanged += (_, _) => ShowSelectedCase();
+        _gridCases.EditingControlShowing += (_, e) =>
+        {
+            // The placeholder is not a value: start the correction from empty.
+            if (e.Control is TextBox editor && editor.Text == MissingText)
+                editor.Text = "";
+        };
+        _gridCases.CellValidating += OnCellValidating;
+        _gridCases.CellEndEdit += OnCellEndEdit;
 
         _splitMain = new SplitContainer { Dock = DockStyle.Fill, Orientation = Orientation.Vertical };
         _splitMain.Panel1.Controls.Add(_gridCases);
-        _splitMain.Panel1.Controls.Add(MakeHeading("Parsed Cases:"));
+        _splitMain.Panel1.Controls.Add(MakeHeading("Parsed Cases (double-click a cell to correct it):"));
 
         // ── Right: details over original text over HL7 preview ──
         _txtDetails = MakeTextPane("txtDetails", "Case details", ScrollBars.Vertical, wordWrap: true);
@@ -334,27 +369,9 @@ public class ConvertTxtForm : ParratFormBase
         {
             var preview = _convertTxtService.ParseCases(inputPath, facilityName);
             _preview = preview;
+            _hasUnsavedEdits = false;
             PopulateGrid(preview);
-
-            int total = preview.Cases.Count;
-            int incomplete = preview.Cases.Count(c => c.MissingFields.Count > 0);
-            string detected = _facilityDetected ? $" {facilityName} detected from the file name." : "";
-
-            if (total == 0)
-            {
-                SetStatus($"No cases found. Check that {facilityName} is the right facility for this file.", StatusBad);
-                _btnConvert.Enabled = false;
-            }
-            else if (incomplete > 0)
-            {
-                SetStatus($"{Plural(total, "case")} found, {incomplete} with missing fields. Review before converting.{detected}", StatusWarn);
-                _btnConvert.Enabled = true;
-            }
-            else
-            {
-                SetStatus($"Ready: {Plural(total, "case")} found.{detected}", StatusGood);
-                _btnConvert.Enabled = true;
-            }
+            UpdateStatus();
         }
         catch (Exception ex)
         {
@@ -370,6 +387,26 @@ public class ConvertTxtForm : ParratFormBase
         }
     }
 
+    /// <summary>Sets the status line and the Convert button from the cases as they now stand.</summary>
+    private void UpdateStatus()
+    {
+        if (_preview == null) return;
+
+        int total = _preview.Cases.Count;
+        int incomplete = _preview.Cases.Count(c => c.MissingFields.Count > 0);
+        int edited = _preview.Cases.Count(c => c.EditedFields.Count > 0);
+        string notes = (edited > 0 ? $" {edited} edited by hand." : "")
+            + (_facilityDetected ? $" {_preview.FacilityName} detected from the file name." : "");
+
+        _btnConvert.Enabled = total > 0;
+        if (total == 0)
+            SetStatus($"No cases found. Check that {_preview.FacilityName} is the right facility for this file.", StatusBad);
+        else if (incomplete > 0)
+            SetStatus($"{Plural(total, "case")} found, {incomplete} with missing fields. Review before converting.{notes}", StatusWarn);
+        else
+            SetStatus($"Ready: {Plural(total, "case")} found.{notes}", StatusGood);
+    }
+
     private void PopulateGrid(PathologyTextPreview preview)
     {
         _gridCases.Rows.Clear();
@@ -377,24 +414,12 @@ public class ConvertTxtForm : ParratFormBase
 
         foreach (var c in preview.Cases)
         {
-            int index = _gridCases.Rows.Add(
-                c.CaseNumber,
-                OrMissing(c.PatientName),
-                OrMissing(c.MedicalRecordNumber),
-                OrMissing(c.BirthDate),
-                OrMissing(c.Sex),
-                OrMissing(c.PathReportID),
-                OrMissing(c.SpecimenDate),
-                c.TextLines.Count);
-
+            int index = _gridCases.Rows.Add();
             var row = _gridCases.Rows[index];
             row.Tag = c;
-
-            // A name counts as missing when either half is, so the row is
-            // flagged even though the other half still shows.
-            MarkIfMissing(row.Cells["PatientName"], c.NameLast.Length == 0 || c.NameFirst.Length == 0);
-            foreach (var column in new[] { "MRN", "DOB", "Sex", "PathReportID", "SpecimenDate" })
-                MarkIfMissing(row.Cells[column], (string)row.Cells[column].Value! == MissingText);
+            row.Cells["CaseNum"].Value = c.CaseNumber;
+            row.Cells["TextLines"].Value = c.TextLines.Count;
+            RenderRow(row, c);
         }
 
         if (_gridCases.Rows.Count > 0)
@@ -404,15 +429,121 @@ public class ConvertTxtForm : ParratFormBase
         }
     }
 
-    private static string OrMissing(string value) =>
-        string.IsNullOrWhiteSpace(value) ? MissingText : value;
-
-    private static void MarkIfMissing(DataGridViewCell cell, bool missing)
+    /// <summary>
+    /// Shows a case's editable fields in its row and marks each cell as
+    /// missing (still empty), edited (changed by hand) or neither.
+    /// </summary>
+    private void RenderRow(DataGridViewRow row, PathologyTextCase c)
     {
-        if (!missing) return;
-        cell.Style.BackColor = MissingBackColor;
-        cell.Style.SelectionBackColor = Color.FromArgb(150, 80, 0);
-        cell.ToolTipText = "The facility parser did not find this field";
+        foreach (var (column, (field, _)) in EditableColumns)
+        {
+            var cell = row.Cells[column];
+            var value = c.GetField(field);
+
+            // A name counts as missing when either half is, so the cell is
+            // flagged even though the other half still shows.
+            bool missing = field == PathologyTextField.PatientName
+                ? c.NameLast.Length == 0 || c.NameFirst.Length == 0
+                : string.IsNullOrWhiteSpace(value);
+            bool edited = c.IsEdited(field);
+
+            cell.Value = string.IsNullOrWhiteSpace(value) ? MissingText : value;
+            cell.ErrorText = "";
+            cell.Style = new DataGridViewCellStyle();
+
+            if (missing)
+            {
+                cell.Style.BackColor = MissingBackColor;
+                cell.Style.SelectionBackColor = MissingSelectedBackColor;
+                cell.ToolTipText = edited
+                    ? $"Still incomplete. The parser found: {OrNothing(c.GetParsedValue(field))}"
+                    : "The facility parser did not find this field. Double-click to enter it.";
+            }
+            else if (edited)
+            {
+                // Bold as well as tinted, so an edit does not rely on colour alone.
+                cell.Style.BackColor = EditedBackColor;
+                cell.Style.SelectionBackColor = EditedSelectedBackColor;
+                cell.Style.Font = _editedFont ??= new Font(_gridCases.Font, FontStyle.Bold);
+                cell.ToolTipText = $"Edited by hand. The parser found: {OrNothing(c.GetParsedValue(field))}";
+            }
+            else
+            {
+                cell.ToolTipText = "";
+            }
+        }
+    }
+
+    private static string OrNothing(string value) =>
+        string.IsNullOrWhiteSpace(value) ? "nothing" : value;
+
+    private void OnCellValidating(object? sender, DataGridViewCellValidatingEventArgs e)
+    {
+        if (!_gridCases.IsCurrentCellInEditMode) return;
+        if (!EditableColumns.TryGetValue(_gridCases.Columns[e.ColumnIndex].Name, out var column)) return;
+
+        var problem = _convertTxtService.ValidateEdit(column.Field, EnteredText(e.FormattedValue));
+        if (problem == null) return;
+
+        // Keeps the cell in edit mode; Esc abandons the correction.
+        e.Cancel = true;
+        _gridCases.Rows[e.RowIndex].Cells[e.ColumnIndex].ErrorText = problem;
+        SetStatus($"{column.Label}: {problem} Press Esc to cancel the edit.", StatusBad);
+    }
+
+    private void OnCellEndEdit(object? sender, DataGridViewCellEventArgs e)
+    {
+        var row = _gridCases.Rows[e.RowIndex];
+        if (row.Tag is not PathologyTextCase c) return;
+        if (!EditableColumns.TryGetValue(_gridCases.Columns[e.ColumnIndex].Name, out var column)) return;
+
+        var entered = EnteredText(row.Cells[e.ColumnIndex].Value);
+        if (entered != c.GetField(column.Field) && _convertTxtService.ValidateEdit(column.Field, entered) == null)
+        {
+            _convertTxtService.ApplyEdit(c, column.Field, entered);
+            _hasUnsavedEdits = true;
+        }
+
+        RenderRow(row, c);
+        UpdateStatus();
+        ShowSelectedCase();
+    }
+
+    private static string EnteredText(object? cellValue)
+    {
+        var text = (cellValue?.ToString() ?? "").Trim();
+        return text == MissingText ? "" : text;
+    }
+
+    /// <summary>
+    /// Asks before corrections that have not been written to a file are
+    /// thrown away. True when there are none or the user agrees.
+    /// </summary>
+    private bool ConfirmDiscardEdits()
+    {
+        if (!_hasUnsavedEdits || _preview == null) return true;
+
+        int edited = _preview.Cases.Count(c => c.EditedFields.Count > 0);
+        if (edited == 0) return true;
+
+        var answer = MessageBox.Show(this,
+            $"{Plural(edited, "case")} edited by hand in {Path.GetFileName(_preview.InputPath)} "
+            + $"{(edited == 1 ? "has" : "have")} not been converted.\n\nDiscard the edits?",
+            "Discard Edits", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+        return answer == DialogResult.Yes;
+    }
+
+    protected override void OnFormClosing(FormClosingEventArgs e)
+    {
+        if (!ConfirmDiscardEdits())
+            e.Cancel = true;
+        base.OnFormClosing(e);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _editedFont?.Dispose();
+        base.Dispose(disposing);
     }
 
     private void ShowSelectedCase()
@@ -441,6 +572,11 @@ public class ConvertTxtForm : ParratFormBase
         details.AppendLine($"  Specimen Date: {c.SpecimenDate}");
         details.AppendLine($"  Text Lines: {c.TextLines.Count}");
         details.AppendLine($"  Missing Fields: {(missing.Count == 0 ? "none" : string.Join(", ", missing))}");
+        foreach (var (field, label) in EditableColumns.Values)
+        {
+            if (c.IsEdited(field))
+                details.AppendLine($"  Edited: {label} (parser found: {OrNothing(c.GetParsedValue(field))})");
+        }
         details.AppendLine();
         details.AppendLine($"Facility: {_preview.FacilityName}");
         details.AppendLine($"  Facility Number: {_preview.FacilityNumber}");
@@ -480,9 +616,11 @@ public class ConvertTxtForm : ParratFormBase
             // Written from the cases on screen, not from a second parse, so
             // the file holds exactly what was reviewed.
             _convertTxtService.WriteHl7(preview, sfd.FileName);
+            _hasUnsavedEdits = false;
 
             int total = preview.Cases.Count;
-            _logger.Log("INFO", $"Converted {total} {preview.FacilityName} cases to HL7: {sfd.FileName}", "CONVERT");
+            int edited = preview.Cases.Count(c => c.EditedFields.Count > 0);
+            _logger.Log("INFO", $"Converted {total} {preview.FacilityName} cases to HL7 ({edited} edited by hand): {sfd.FileName}", "CONVERT");
             SetStatus($"Conversion complete: {Plural(total, "case")} written to HL7", StatusGood);
             Cursor = Cursors.Default;
 
@@ -509,6 +647,7 @@ public class ConvertTxtForm : ParratFormBase
     private void ClearPreview()
     {
         _preview = null;
+        _hasUnsavedEdits = false;
         _gridCases.Rows.Clear();
         ClearPanes();
         _btnConvert.Enabled = false;

@@ -19,6 +19,18 @@ public interface IConvertTxtService
     /// <summary>Parses a pathology text report with the named facility's parser.</summary>
     PathologyTextPreview ParseCases(string inputPath, string facilityName);
 
+    /// <summary>
+    /// Checks a hand-entered value for a field. Returns what is wrong with
+    /// it, or null when it can be applied.
+    /// </summary>
+    string? ValidateEdit(PathologyTextField field, string value);
+
+    /// <summary>
+    /// Replaces one field of a parsed case with a hand-entered value, so the
+    /// preview and the HL7 output both carry the correction.
+    /// </summary>
+    void ApplyEdit(PathologyTextCase caseData, PathologyTextField field, string value);
+
     /// <summary>The HL7 segments one parsed case is written as.</summary>
     IReadOnlyList<string> BuildHl7Segments(PathologyTextPreview preview, PathologyTextCase caseData);
 

@@ -85,6 +85,31 @@ internal static class Program
         await Task.Delay(600);
         Shot(form, "missing");
 
+        // Correct two cells the way a user would: open the cell editor, type, commit.
+        await Edit(grid, 1, "MRN", "M100102");
+        await Edit(grid, 1, "DOB", "07/22/1949");
+        await Task.Delay(600);
+        Shot(form, "edited");
+
+        // A value the converter cannot use is refused and the cell stays open.
+        grid.CurrentCell = grid.Rows[2].Cells["DOB"];
+        grid.BeginEdit(true);
+        grid.EditingControl!.Text = "1971-12-01";
+        Tap(VK_RETURN);
+        await Task.Delay(800);
+        Log($"invalid: still editing={grid.IsCurrentCellInEditMode}");
+        Shot(form, "invalid");
+        Tap(VK_ESCAPE);
+        await Task.Delay(400);
+
+        // Choosing another file while corrections are unwritten asks first.
+        form.BeginInvoke(() => form.LoadFile(clean));
+        dialog = await WaitForDialog(form);
+        await Task.Delay(600);
+        Shot(form, "discard", dialog);
+        PostMessage(dialog, WM_COMMAND, IDYES, 0);
+        await WaitForNoDialog(form);
+
         // A path that does not exist, typed into the box.
         form.BeginInvoke(() => form.LoadFile(Path.Combine(samples, "parkland-2026-11.txt")));
         dialog = await WaitForDialog(form);
@@ -139,6 +164,18 @@ internal static class Program
     {
         keybd_event(key, 0, 0, 0);
         keybd_event(key, 0, KEYEVENTF_KEYUP, 0);
+    }
+
+    private static async Task Edit(DataGridView grid, int row, string column, string text)
+    {
+        grid.CurrentCell = grid.Rows[row].Cells[column];
+        grid.BeginEdit(true);
+        grid.EditingControl!.Text = text;
+        // Committed with the Enter key, so the grid validates the value as it does for a user.
+        Tap(VK_RETURN);
+        await Task.Delay(400);
+        grid.CurrentCell = grid.Rows[row].Cells[column];
+        Log($"edit {column} row {row}: cell now '{grid.Rows[row].Cells[column].Value}'");
     }
 
     private static void Shot(Form form, string name, IntPtr dialog = default)
@@ -213,9 +250,9 @@ internal static class Program
         public void Dispose() { }
     }
 
-    private const byte VK_ESCAPE = 0x1B;
+    private const byte VK_ESCAPE = 0x1B, VK_RETURN = 0x0D;
     private const uint KEYEVENTF_KEYUP = 2, MOUSEEVENTF_LEFTDOWN = 2, MOUSEEVENTF_LEFTUP = 4;
-    private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, WM_CLOSE = 0x0010, WM_COMMAND = 0x0111, IDOK = 1, IDNO = 7;
+    private const int DWMWA_EXTENDED_FRAME_BOUNDS = 9, WM_CLOSE = 0x0010, WM_COMMAND = 0x0111, IDOK = 1, IDYES = 6, IDNO = 7;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct RECT { public int Left, Top, Right, Bottom; }

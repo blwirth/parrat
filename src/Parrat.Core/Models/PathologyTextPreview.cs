@@ -1,5 +1,16 @@
 namespace Parrat.Core.Models;
 
+/// <summary>The fields of a parsed case that can be corrected in the preview.</summary>
+public enum PathologyTextField
+{
+    PatientName,
+    MedicalRecordNumber,
+    BirthDate,
+    Sex,
+    PathReportID,
+    SpecimenDate
+}
+
 /// <summary>
 /// One case parsed out of a pathology text report, as shown in the
 /// Convert .txt to .hl7 preview and written to the HL7 output.
@@ -7,20 +18,20 @@ namespace Parrat.Core.Models;
 public sealed class PathologyTextCase
 {
     public int CaseNumber { get; init; }
-    public string NameLast { get; init; } = "";
-    public string NameFirst { get; init; } = "";
-    public string NameMiddle { get; init; } = "";
-    public string BirthDate { get; init; } = "";
-    public string Sex { get; init; } = "";
-    public string MedicalRecordNumber { get; init; } = "";
-    public string SpecimenDate { get; init; } = "";
-    public string PathReportID { get; init; } = "";
+    public string NameLast { get; set; } = "";
+    public string NameFirst { get; set; } = "";
+    public string NameMiddle { get; set; } = "";
+    public string BirthDate { get; set; } = "";
+    public string Sex { get; set; } = "";
+    public string MedicalRecordNumber { get; set; } = "";
+    public string SpecimenDate { get; set; } = "";
+    public string PathReportID { get; set; } = "";
 
     /// <summary>Birth date as it is written to PID-7.</summary>
-    public string BirthDateHl7 { get; init; } = "";
+    public string BirthDateHl7 { get; set; } = "";
 
     /// <summary>Specimen date as it is written to OBR-7.</summary>
-    public string SpecimenDateHl7 { get; init; } = "";
+    public string SpecimenDateHl7 { get; set; } = "";
 
     public IReadOnlyList<string> TextLines { get; init; } = Array.Empty<string>();
 
@@ -35,9 +46,43 @@ public sealed class PathologyTextCase
         }
     }
 
+    private readonly Dictionary<PathologyTextField, string> _parsedValues = new();
+
+    /// <summary>The current value of a field, as the preview shows it.</summary>
+    public string GetField(PathologyTextField field) => field switch
+    {
+        PathologyTextField.PatientName => PatientName,
+        PathologyTextField.MedicalRecordNumber => MedicalRecordNumber,
+        PathologyTextField.BirthDate => BirthDate,
+        PathologyTextField.Sex => Sex,
+        PathologyTextField.PathReportID => PathReportID,
+        PathologyTextField.SpecimenDate => SpecimenDate,
+        _ => throw new ArgumentOutOfRangeException(nameof(field))
+    };
+
     /// <summary>
-    /// Labels of the fields the facility parser could not find. A non-empty
-    /// list usually means the layout of the source report has changed.
+    /// Records what the parser found for a field, the first time the field is
+    /// about to be changed by hand.
+    /// </summary>
+    public void RememberParsedValue(PathologyTextField field) =>
+        _parsedValues.TryAdd(field, GetField(field));
+
+    /// <summary>What the parser found for a field, whether or not it has been edited since.</summary>
+    public string GetParsedValue(PathologyTextField field) =>
+        _parsedValues.TryGetValue(field, out var parsed) ? parsed : GetField(field);
+
+    /// <summary>True when the field now holds something other than what the parser found.</summary>
+    public bool IsEdited(PathologyTextField field) =>
+        _parsedValues.TryGetValue(field, out var parsed) && parsed != GetField(field);
+
+    /// <summary>The fields that have been corrected by hand.</summary>
+    public IReadOnlyList<PathologyTextField> EditedFields =>
+        _parsedValues.Keys.Where(IsEdited).OrderBy(f => f).ToList();
+
+    /// <summary>
+    /// Labels of the fields that are still empty: not found by the facility
+    /// parser and not filled in by hand. A non-empty list usually means the
+    /// layout of the source report has changed.
     /// </summary>
     public IReadOnlyList<string> MissingFields
     {

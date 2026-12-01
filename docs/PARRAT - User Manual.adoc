@@ -670,6 +670,13 @@ The file is parsed as soon as it is chosen, and again whenever the facility is c
 * A field the parser could not find is shown as `(missing)` and highlighted, and the status line counts the cases affected. Missing fields usually mean the layout of the source report has changed and need manual review.
 * Click the *Text Lines* header to sort by line count. A case with an unusually high count may be two cases that were not split apart.
 
+A value can be corrected in the preview instead of changing the parser for a rare case. Double-click a cell in the *Patient Name*, *MRN*, *DOB*, *Sex*, *Path Report ID* or *Specimen Date* column, type the value, and press `Enter`:
+
+* An edited cell is shown in bold on a blue background, the status line counts the cases edited by hand, and *Case Details* lists what the parser originally found. The HL7 preview updates at once.
+* Enter a patient name as `LAST, FIRST MIDDLE`, and a date as `MM/DD/YYYY` or as eight digits in HL7 form (`YYYYMMDD`).
+* A value that cannot be used (a date that is not a date, more than one letter for sex, or one of the HL7 separator characters `| ^ ~ \ &`) is refused and the cell stays open. Press `Esc` to abandon the edit.
+* Edits apply to the converted file only; the input file is not changed. Choosing another file, changing the facility or closing the dialog before converting asks before the edits are discarded.
+
 If the results appear correct, select *Convert to HL7* and choose where to save the file. The file is written from the cases shown in the preview. The dialog stays open afterwards so another file can be converted.
 
 === Converting ePath .dat to HL7

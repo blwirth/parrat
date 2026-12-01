@@ -1,3 +1,4 @@
+using Parrat.Core.Models;
 using Parrat.Core.Services;
 using Xunit;
 
@@ -272,6 +273,111 @@ Specimen received: 1/15/2024
         Assert.Equal("19599999", c.BirthDateHl7);
         Assert.Equal("20240115", c.SpecimenDateHl7);
         Assert.Empty(c.MissingFields);
+    }
+
+    #endregion
+
+    #region Editing parsed cases
+
+    [Fact]
+    public void ApplyEdit_FillsAMissingFieldAndCarriesItIntoTheHl7()
+    {
+        var inputPath = WriteFile("young.txt", @"Frisbie Memorial Hospital
+PATIENT: DOE,JANE   ACCT: 22222   DOB: 08/02/2023   AGE/SEX:3Y 01M/F   U: B22222
+SPEC# SP26-100 COLL: 09/01/2026
+Diagnosis text
+");
+        var preview = _service.ParseCases(inputPath, "Frisbie");
+        var c = Assert.Single(preview.Cases);
+        Assert.Equal(new[] { "Sex" }, c.MissingFields);
+
+        _service.ApplyEdit(c, PathologyTextField.Sex, " f ");
+
+        Assert.Equal("F", c.Sex);
+        Assert.Empty(c.MissingFields);
+        Assert.Equal(new[] { PathologyTextField.Sex }, c.EditedFields);
+        Assert.Equal("", c.GetParsedValue(PathologyTextField.Sex));
+        Assert.Contains("||20230802|F|||", _service.BuildHl7Segments(preview, c)[1]);
+
+        var outputPath = Path.Combine(_tempDir, "young.hl7");
+        _service.WriteHl7(preview, outputPath);
+        Assert.Contains("||20230802|F|||", File.ReadAllLines(outputPath)[1]);
+    }
+
+    [Fact]
+    public void ApplyEdit_DatesAreConvertedForTheHl7()
+    {
+        var inputPath = WriteFile("two_cases.txt", TwoParklandCases);
+        var c = _service.ParseCases(inputPath, "Parkland").Cases[1];
+
+        _service.ApplyEdit(c, PathologyTextField.BirthDate, "03/20/1990");
+        _service.ApplyEdit(c, PathologyTextField.SpecimenDate, "20260115");
+
+        Assert.Equal("19900320", c.BirthDateHl7);
+        Assert.Equal("20260115", c.SpecimenDateHl7);
+
+        _service.ApplyEdit(c, PathologyTextField.BirthDate, "");
+        Assert.Equal("99999999", c.BirthDateHl7);
+        Assert.False(c.IsEdited(PathologyTextField.BirthDate));
+    }
+
+    [Theory]
+    [InlineData("ROE, MARY ANN LEE", "ROE", "MARY", "ANN LEE")]
+    [InlineData("ROE,MARY", "ROE", "MARY", "")]
+    [InlineData("ROE MARY ANN", "ROE", "MARY", "ANN")]
+    [InlineData("ROE", "ROE", "", "")]
+    [InlineData("", "", "", "")]
+    public void ApplyEdit_SplitsAPatientName(string entered, string last, string first, string middle)
+    {
+        var inputPath = WriteFile("two_cases.txt", TwoParklandCases);
+        var c = _service.ParseCases(inputPath, "Parkland").Cases[0];
+
+        _service.ApplyEdit(c, PathologyTextField.PatientName, entered);
+
+        Assert.Equal((last, first, middle), (c.NameLast, c.NameFirst, c.NameMiddle));
+        Assert.Equal("SMITH, JOHN M", c.GetParsedValue(PathologyTextField.PatientName));
+    }
+
+    [Fact]
+    public void ApplyEdit_BackToTheParsedValueIsNotAnEdit()
+    {
+        var inputPath = WriteFile("two_cases.txt", TwoParklandCases);
+        var c = _service.ParseCases(inputPath, "Parkland").Cases[0];
+
+        _service.ApplyEdit(c, PathologyTextField.MedicalRecordNumber, "Z99999");
+        Assert.True(c.IsEdited(PathologyTextField.MedicalRecordNumber));
+
+        _service.ApplyEdit(c, PathologyTextField.MedicalRecordNumber, "A11111");
+        Assert.Empty(c.EditedFields);
+    }
+
+    [Theory]
+    [InlineData(PathologyTextField.Sex, "FM")]
+    [InlineData(PathologyTextField.Sex, "1")]
+    [InlineData(PathologyTextField.BirthDate, "1990-03-20")]
+    [InlineData(PathologyTextField.BirthDate, "13/45/1990")]
+    [InlineData(PathologyTextField.SpecimenDate, "3/2/2026")]
+    [InlineData(PathologyTextField.MedicalRecordNumber, "A1|B2")]
+    [InlineData(PathologyTextField.PatientName, "ROE^MARY")]
+    public void ValidateEdit_RejectsValuesThatWouldBreakTheOutput(PathologyTextField field, string value)
+    {
+        Assert.NotNull(_service.ValidateEdit(field, value));
+
+        var inputPath = WriteFile("two_cases.txt", TwoParklandCases);
+        var c = _service.ParseCases(inputPath, "Parkland").Cases[0];
+        Assert.Throws<ArgumentException>(() => _service.ApplyEdit(c, field, value));
+        Assert.Empty(c.EditedFields);
+    }
+
+    [Theory]
+    [InlineData(PathologyTextField.Sex, "f")]
+    [InlineData(PathologyTextField.BirthDate, "03/20/90")]
+    [InlineData(PathologyTextField.BirthDate, "19599999")]
+    [InlineData(PathologyTextField.PathReportID, "SP26-04011")]
+    [InlineData(PathologyTextField.MedicalRecordNumber, "")]
+    public void ValidateEdit_AcceptsUsableValues(PathologyTextField field, string value)
+    {
+        Assert.Null(_service.ValidateEdit(field, value));
     }
 
     #endregion

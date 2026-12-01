@@ -128,6 +128,102 @@ public class ConvertTxtService : IConvertTxtService
         };
     }
 
+    private static readonly Regex Hl7DelimiterRegex = new(@"[|^~\\&]", RegexOptions.Compiled);
+    private static readonly Regex EditedDateRegex = new(@"^(\d{2}/\d{2}/\d{2}(\d{2})?|\d{8})$", RegexOptions.Compiled);
+
+    public string? ValidateEdit(PathologyTextField field, string value)
+    {
+        value = (value ?? "").Trim();
+        if (value.Length == 0)
+            return null;
+
+        if (Hl7DelimiterRegex.IsMatch(value))
+            return @"The characters | ^ ~ \ & separate HL7 fields and cannot be used in a value.";
+
+        switch (field)
+        {
+            case PathologyTextField.Sex:
+                return value.Length == 1 && char.IsLetter(value[0]) ? null : "Sex is a single letter, such as F or M.";
+
+            case PathologyTextField.BirthDate:
+            case PathologyTextField.SpecimenDate:
+                if (!EditedDateRegex.IsMatch(value))
+                    return "Enter the date as MM/DD/YYYY, or as eight digits in HL7 form (YYYYMMDD).";
+                if (value.Contains('/') && EditedDateToHl7(value) == UnknownDate)
+                    return $"{value} is not a real date.";
+                return null;
+
+            default:
+                return null;
+        }
+    }
+
+    public void ApplyEdit(PathologyTextCase caseData, PathologyTextField field, string value)
+    {
+        value = (value ?? "").Trim();
+        var problem = ValidateEdit(field, value);
+        if (problem != null)
+            throw new ArgumentException(problem, nameof(value));
+
+        caseData.RememberParsedValue(field);
+
+        switch (field)
+        {
+            case PathologyTextField.PatientName:
+                // "LAST, FIRST MIDDLE"; without a comma the first word is the last name.
+                int comma = value.IndexOf(',');
+                var last = comma >= 0 ? value[..comma].Trim() : "";
+                var given = (comma >= 0 ? value[(comma + 1)..] : value)
+                    .Split(' ', StringSplitOptions.RemoveEmptyEntries).ToList();
+                if (comma < 0 && given.Count > 0)
+                {
+                    last = given[0];
+                    given.RemoveAt(0);
+                }
+                caseData.NameLast = last;
+                caseData.NameFirst = given.Count > 0 ? given[0] : "";
+                caseData.NameMiddle = string.Join(" ", given.Skip(1));
+                break;
+
+            case PathologyTextField.MedicalRecordNumber:
+                caseData.MedicalRecordNumber = value;
+                break;
+
+            case PathologyTextField.BirthDate:
+                caseData.BirthDate = value;
+                caseData.BirthDateHl7 = EditedDateToHl7(value);
+                break;
+
+            case PathologyTextField.Sex:
+                caseData.Sex = value.ToUpperInvariant();
+                break;
+
+            case PathologyTextField.PathReportID:
+                caseData.PathReportID = value;
+                break;
+
+            case PathologyTextField.SpecimenDate:
+                caseData.SpecimenDate = value;
+                caseData.SpecimenDateHl7 = EditedDateToHl7(value);
+                break;
+        }
+    }
+
+    /// <summary>
+    /// A hand-entered date in HL7 form. Eight digits are taken as already
+    /// being HL7 (SJH birth dates are shown that way, as YYYY9999).
+    /// </summary>
+    private static string EditedDateToHl7(string value)
+    {
+        if (value.Length == 0) return UnknownDate;
+        if (!value.Contains('/')) return value;
+
+        var format = value.Length == 8 ? "MM/dd/yy" : "MM/dd/yyyy";
+        return DateTime.TryParseExact(value, format, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? date.ToString("yyyyMMdd")
+            : UnknownDate;
+    }
+
     public IReadOnlyList<string> BuildHl7Segments(PathologyTextPreview preview, PathologyTextCase caseData)
     {
         var segments = new List<string>(caseData.TextLines.Count + 3)
