@@ -1,0 +1,200 @@
+<title>Convert .txt to .hl7</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+/* A flowchart canvas of real screenshots: steps sit on a grid, arrows show what follows what. Drag to pan, pinch or ctrl-scroll to zoom. */
+:root { --canvas: #efefef; --dot: #cfcfcf; --fg: #222222; --muted: #666666; --panel: #ffffff; --line: #d4d4d4; --hover: #f2f2f2; --chosen: #e4e4e4; --edge: #9e9e9e; --shadow: #00000022; --font: system-ui, -apple-system, "Segoe UI", sans-serif; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --canvas: #1c1c1c; --dot: #343434; --fg: #eeeeee; --muted: #a8a8a8; --panel: #262626; --line: #3a3a3a; --hover: #2f2f2f; --chosen: #3a3a3a; --edge: #6e6e6e; --shadow: #00000088; color-scheme: dark; } }
+:root[data-theme="dark"] { --canvas: #1c1c1c; --dot: #343434; --fg: #eeeeee; --muted: #a8a8a8; --panel: #262626; --line: #3a3a3a; --hover: #2f2f2f; --chosen: #3a3a3a; --edge: #6e6e6e; --shadow: #00000088; color-scheme: dark; }
+html, body { height: 100%; }
+body { background: var(--canvas); color: var(--fg); font-family: var(--font); overflow: hidden; }
+#viewport { position: fixed; inset: 0; overflow: hidden; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; background-image: radial-gradient(var(--dot) 1px, transparent 1.2px); background-size: 24px 24px; }
+#viewport.dragging { cursor: grabbing; }
+#world { position: absolute; left: 0; top: 0; transform-origin: 0 0; display: grid; align-items: start; justify-items: start; gap: 120px 200px; padding: 64px 80px 200px; }
+#edges { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+#edges path { fill: none; stroke: var(--edge); stroke-width: 2; }
+#edges marker path { fill: var(--edge); stroke: none; }
+.edge-label { position: absolute; transform: translate(-50%, -50%); padding: 2px 8px; font-size: 15px; color: var(--muted); background: var(--canvas); white-space: nowrap; pointer-events: none; }
+.node { display: flex; gap: 48px; }
+.frame { display: flex; flex-direction: column; gap: 10px; }
+.frame span { font-size: 18px; color: var(--muted); white-space: nowrap; }
+/* Shots are captured at 2x with the element's own transparent corners, so they show at half their pixel width and the shadow follows their shape. */
+.frame img { display: block; height: auto; max-width: none; flex: none; /* the artifact host's reset sets img { max-width: 100% }, which lets frames collapse in the auto-sized grid */ filter: drop-shadow(0 2px 6px var(--shadow)); user-select: none; -webkit-user-drag: none; pointer-events: none; }
+.dock { position: fixed; right: max(16px, env(safe-area-inset-right, 0px)); bottom: calc(16px + env(safe-area-inset-bottom, 0px)); display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 2; }
+.bar { display: flex; gap: 8px; }
+.group { display: flex; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 2px 8px var(--shadow); overflow: hidden; }
+.group button { font: inherit; font-size: 14px; font-variant-numeric: tabular-nums; min-width: 44px; height: 44px; padding: 0 10px; display: grid; place-items: center; border: 0; background: transparent; color: var(--fg); cursor: pointer; }
+.group button + button { border-left: 1px solid var(--line); }
+.group button:hover { background: var(--hover); }
+.group button[aria-expanded="true"] { background: var(--chosen); }
+.group svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+#zoom-level { min-width: 64px; }
+.panel { padding: 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); box-shadow: 0 4px 16px var(--shadow); }
+[hidden] { display: none !important; }
+#settings { display: grid; gap: 8px; }
+.segmented { display: flex; gap: 4px; }
+.segmented button { font: inherit; font-size: 14px; min-height: 40px; min-width: 84px; padding: 8px 14px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: var(--fg); cursor: pointer; }
+.segmented button[aria-pressed="true"] { background: var(--chosen); border-color: var(--fg); }
+#steps { display: grid; gap: 2px; padding: 6px; max-height: min(60dvh, 480px); overflow-y: auto; min-width: 220px; }
+#steps button { font: inherit; font-size: 15px; text-align: left; min-height: 40px; padding: 8px 12px; border: 0; border-radius: 6px; background: transparent; color: var(--fg); cursor: pointer; }
+#steps button:hover { background: var(--hover); }
+button:focus-visible { outline: 2px solid var(--fg); outline-offset: -2px; }
+</style>
+<div id="viewport"><div id="world"><svg id="edges" aria-hidden="true"><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0 0 10 5 0 10z"/></marker></defs></svg></div></div>
+<div class="dock">
+  <div class="panel" id="steps" hidden></div>
+  <div class="bar">
+    <div class="group"><button type="button" id="steps-button" aria-label="Go to a step" aria-expanded="false" aria-controls="steps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h.01"/><path d="M3 12h.01"/><path d="M3 19h.01"/><path d="M8 5h13"/><path d="M8 12h13"/><path d="M8 19h13"/></svg></button></div>
+    <div class="group" role="group" aria-label="Zoom">
+      <button type="button" id="zoom-out" aria-label="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+      <button type="button" id="zoom-level" aria-label="Zoom to 100%">100%</button>
+      <button type="button" id="zoom-in" aria-label="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="M12 5v14"/></svg></button>
+      <button type="button" id="zoom-fit" aria-label="Fit everything"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></svg></button>
+    </div>
+  </div>
+</div>
+<script>
+// ── The flow. Everything specific to one flow lives in this block; the canvas below is generic. ──
+// Shots: `${folder}/${step}-${view}.png`, or `${folder}/${step}-${variant}-${view}.png` for a step with variants.
+// view is light, dark, phone-light or phone-dark. `at` is [column, row] on the flowchart grid.
+// Edges point from one step to the next; an optional label names the condition, in two or three words.
+const FLOW = {
+  folder: 'shots',
+  variants: [],
+  steps: [
+    { id: 'opened', name: 'Opened', at: [0, 0] },
+    { id: 'not-found', name: 'File not found', at: [1, 0] },
+    { id: 'browse', name: 'Browse', at: [0, 1] },
+    { id: 'missing', name: 'Fields not parsed', at: [1, 1] },
+    { id: 'ready', name: 'Ready', at: [0, 2] },
+    { id: 'no-cases', name: 'No cases', at: [1, 2] },
+    { id: 'save', name: 'Save as', at: [0, 3] },
+    { id: 'complete', name: 'Converted', at: [0, 4] }
+  ],
+  edges: [
+    { from: 'opened', to: 'not-found', label: 'Path typed wrong' },
+    { from: 'opened', to: 'browse', label: 'Browse' },
+    { from: 'browse', to: 'missing', label: 'Layout changed' },
+    { from: 'browse', to: 'ready', label: 'Open' },
+    { from: 'ready', to: 'no-cases', label: 'Wrong facility' },
+    { from: 'ready', to: 'save', label: 'Convert to HL7' },
+    { from: 'save', to: 'complete', label: 'Save' }
+  ]
+};
+// This flow is a Windows desktop dialog captured at 100% scaling: one view (light, desktop), one pixel per pixel.
+const SHOT_SCALE = 1;
+
+// ── Canvas ──
+const world = document.getElementById('world'), viewport = document.getElementById('viewport'), svg = document.getElementById('edges');
+const nodes = new Map();
+for (const step of FLOW.steps) {
+  const node = document.createElement('div'); node.className = 'node'; node.id = `step-${step.id}`;
+  node.style.gridColumn = step.at[0] + 1; node.style.gridRow = step.at[1] + 1;
+  for (const [variant, label] of step.varies ? FLOW.variants : [[null, null]]) {
+    const frame = document.createElement('div'); frame.className = 'frame';
+    const caption = document.createElement('span'); caption.textContent = label ? `${step.name} / ${label}` : step.name;
+    const img = document.createElement('img'); img.dataset.base = `${FLOW.folder}/${step.id}${variant ? `-${variant}` : ''}`; img.alt = caption.textContent; img.draggable = false;
+    img.addEventListener('load', () => { img.style.width = `${img.naturalWidth / SHOT_SCALE}px`; });
+    frame.append(caption, img); node.append(frame);
+  }
+  world.append(node); nodes.set(step.id, node);
+}
+
+// Arrows leave the side facing the next step and bend once, in the gap just before the target's column, so an arrow
+// that skips columns runs along its own row (keep the cells it crosses empty) and never through another frame.
+function drawEdges() {
+  for (const old of svg.querySelectorAll('path:not(marker path)')) old.remove();
+  for (const old of world.querySelectorAll('.edge-label')) old.remove();
+  svg.setAttribute('width', world.offsetWidth); svg.setAttribute('height', world.offsetHeight);
+  const box = n => ({ l: n.offsetLeft, t: n.offsetTop, r: n.offsetLeft + n.offsetWidth, b: n.offsetTop + n.offsetHeight, cx: n.offsetLeft + n.offsetWidth / 2, cy: n.offsetTop + n.offsetHeight / 2 });
+  for (const edge of FLOW.edges) {
+    const from = FLOW.steps.find(s => s.id === edge.from), to = FLOW.steps.find(s => s.id === edge.to);
+    const a = box(nodes.get(edge.from)), b = box(nodes.get(edge.to));
+    let d, label;
+    if (to.at[0] !== from.at[0]) {
+      const right = to.at[0] > from.at[0], x1 = right ? a.r : a.l, x2 = right ? b.l : b.r, half = parseFloat(getComputedStyle(world).columnGap) / 2, xm = right ? x2 - half : x2 + half;
+      d = `M${x1} ${a.cy}H${xm}V${b.cy}H${x2}`; label = a.cy === b.cy ? [xm, a.cy - 16] : [xm, (a.cy + b.cy) / 2];
+    } else if (to.at[1] > from.at[1]) {
+      const ym = (a.b + b.t) / 2; d = `M${a.cx} ${a.b}V${ym}H${b.cx}V${b.t}`; label = [a.cx, ym];
+    } else {
+      const xr = Math.max(a.r, b.r) + 80; d = `M${a.r} ${a.cy}H${xr}V${b.cy}H${b.r}`; label = [xr, (a.cy + b.cy) / 2];
+    }
+    const path = document.createElementNS('http://www.w3.org/2000/svg', 'path'); path.setAttribute('d', d); path.setAttribute('marker-end', 'url(#arrow)'); svg.append(path);
+    if (edge.label) { const tag = document.createElement('div'); tag.className = 'edge-label'; tag.textContent = edge.label; tag.style.left = `${label[0]}px`; tag.style.top = `${label[1]}px`; world.append(tag); }
+  }
+}
+
+const view = { x: 0, y: 0, k: 1 }, level = document.getElementById('zoom-level');
+function apply() {
+  world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.k})`;
+  viewport.style.backgroundPosition = `${view.x}px ${view.y}px`; viewport.style.backgroundSize = `${24 * view.k}px ${24 * view.k}px`;
+  level.textContent = `${Math.round(view.k * 100)}%`;
+}
+function zoomAt(cx, cy, k) { k = Math.min(3, Math.max(0.05, k)); const f = k / view.k; view.x = cx - (cx - view.x) * f; view.y = cy - (cy - view.y) * f; view.k = k; apply(); }
+const center = () => [innerWidth / 2, innerHeight / 2];
+const levels = [0.1, 0.25, 0.33, 0.5, 0.67, 0.75, 1, 1.25, 1.5, 2, 3];
+const stepZoom = dir => zoomAt(...center(), dir > 0 ? levels.find(s => s > view.k + 0.001) ?? 3 : [...levels].reverse().find(s => s < view.k - 0.001) ?? 0.05);
+function fit() { const w = world.offsetWidth, h = world.offsetHeight; view.k = Math.min(innerWidth / w, innerHeight / h, 1); view.x = (innerWidth - w * view.k) / 2; view.y = Math.max(0, (innerHeight - h * view.k) / 2); apply(); }
+function goTo(id) {
+  const n = nodes.get(id), pad = 48;
+  const k = Math.min(1, (innerWidth - pad * 2) / n.offsetWidth, (innerHeight - pad * 2 - 80) / n.offsetHeight);
+  view.k = k; view.x = innerWidth / 2 - (n.offsetLeft + n.offsetWidth / 2) * k; view.y = pad - n.offsetTop * k + 8; apply();
+}
+document.getElementById('zoom-in').addEventListener('click', () => stepZoom(1));
+document.getElementById('zoom-out').addEventListener('click', () => stepZoom(-1));
+level.addEventListener('click', () => zoomAt(...center(), 1));
+document.getElementById('zoom-fit').addEventListener('click', fit);
+
+viewport.addEventListener('wheel', e => {
+  e.preventDefault();
+  if (e.ctrlKey || e.metaKey) zoomAt(e.clientX, e.clientY, view.k * Math.exp(-e.deltaY * 0.01));
+  else { view.x -= e.deltaX; view.y -= e.deltaY; apply(); }
+}, { passive: false });
+const pointers = new Map(); let pinch;
+viewport.addEventListener('pointerdown', e => { e.preventDefault(); getSelection()?.removeAllRanges(); viewport.setPointerCapture(e.pointerId); pointers.set(e.pointerId, { x: e.clientX, y: e.clientY }); viewport.classList.add('dragging'); pinch = undefined; closePanels(); });
+viewport.addEventListener('pointermove', e => {
+  const last = pointers.get(e.pointerId); if (!last) return;
+  const now = { x: e.clientX, y: e.clientY };
+  if (pointers.size === 1) { view.x += now.x - last.x; view.y += now.y - last.y; apply(); }
+  pointers.set(e.pointerId, now);
+  if (pointers.size === 2) {
+    const [a, b] = [...pointers.values()], d = Math.hypot(a.x - b.x, a.y - b.y), c = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    if (pinch) { zoomAt(c.x, c.y, view.k * d / pinch.d); view.x += c.x - pinch.c.x; view.y += c.y - pinch.c.y; apply(); }
+    pinch = { d, c };
+  }
+});
+const release = e => { pointers.delete(e.pointerId); pinch = undefined; if (!pointers.size) viewport.classList.remove('dragging'); };
+viewport.addEventListener('pointerup', release); viewport.addEventListener('pointercancel', release);
+viewport.addEventListener('dblclick', fit);
+
+// Panels: settings and the step list open above the dock, one at a time.
+const panels = [[document.getElementById('steps-button'), document.getElementById('steps')]];
+function closePanels(except) { for (const [button, panel] of panels) if (panel !== except) { panel.hidden = true; button.setAttribute('aria-expanded', 'false'); } }
+for (const [button, panel] of panels) button.addEventListener('click', () => { const open = panel.hidden; closePanels(panel); panel.hidden = !open; button.setAttribute('aria-expanded', String(open)); });
+const stepList = document.getElementById('steps');
+for (const step of FLOW.steps) {
+  const item = document.createElement('button'); item.type = 'button'; item.textContent = step.name;
+  item.addEventListener('click', () => { closePanels(); goTo(step.id); }); stepList.append(item);
+}
+
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const theme = 'light', device = 'desktop'; let started = false;
+// The canvas takes the same theme as the shots, so a light frame never sits on a dark canvas.
+function render() {
+  document.documentElement.dataset.theme = theme;
+  for (const b of document.querySelectorAll('[data-theme-choice]')) b.setAttribute('aria-pressed', String(b.dataset.themeChoice === theme));
+  for (const b of document.querySelectorAll('[data-device-choice]')) b.setAttribute('aria-pressed', String(b.dataset.deviceChoice === device));
+  const shot = device === 'phone' ? `phone-${theme}` : theme;
+  const imgs = [...world.querySelectorAll('img')];
+  let pending = imgs.length;
+  const done = () => { if (--pending) return; requestAnimationFrame(() => { drawEdges(); if (!started) { started = true; view.k = 1; view.x = 0; view.y = 0; apply(); } }); };
+  for (const img of imgs) { img.addEventListener('load', done, { once: true }); img.addEventListener('error', done, { once: true }); img.src = `${img.dataset.base}-${shot}.png`; }
+}
+addEventListener('keydown', e => {
+  if (e.key === 'Escape') closePanels();
+  else if (e.key === '0') fit();
+  else if (e.key === '1') zoomAt(...center(), 1);
+  else if (e.key === '=' || e.key === '+') stepZoom(1);
+  else if (e.key === '-') stepZoom(-1);
+});
+apply(); render();
+</script>
