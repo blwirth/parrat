@@ -160,6 +160,160 @@ Diagnosis text
 
     #endregion
 
+    #region ParseCases and the preview
+
+    private const string TwoParklandCases = @"Parkland Medical Center
+PATIENT: SMITH,JOHN M   ACCT: 11111   DOB: 01/15/1980   AGE/SEX: 44/M   U: A11111
+SPEC# SP24-001 COLL: 01/10/2024
+Diagnosis text
+Parkland Medical Center
+PATIENT: DOE,JANE   ACCT: 22222   AGE/SEX: 34/F
+Report layout changed: no specimen line
+";
+
+    [Fact]
+    public void FacilityNames_ListsEveryParser()
+    {
+        Assert.Equal(new[] { "Parkland", "Portsmouth", "Frisbie", "SJH" }, _service.FacilityNames);
+    }
+
+    [Fact]
+    public void ParseCases_ReturnsEveryParsedField()
+    {
+        var inputPath = WriteFile("two_cases.txt", TwoParklandCases);
+
+        var preview = _service.ParseCases(inputPath, "Parkland");
+
+        Assert.Equal("Parkland", preview.FacilityName);
+        Assert.Equal("7120090", preview.FacilityNumber);
+        Assert.Contains("PARKLAND MEDICAL CENTER", preview.Clia);
+        Assert.Equal(2, preview.Cases.Count);
+
+        var first = preview.Cases[0];
+        Assert.Equal(1, first.CaseNumber);
+        Assert.Equal("SMITH, JOHN M", first.PatientName);
+        Assert.Equal("A11111", first.MedicalRecordNumber);
+        Assert.Equal("01/15/1980", first.BirthDate);
+        Assert.Equal("19800115", first.BirthDateHl7);
+        Assert.Equal("M", first.Sex);
+        Assert.Equal("SP24-001", first.PathReportID);
+        Assert.Equal("01/10/2024", first.SpecimenDate);
+        Assert.Equal("20240110", first.SpecimenDateHl7);
+        Assert.Equal(4, first.TextLines.Count);
+        Assert.Empty(first.MissingFields);
+    }
+
+    [Fact]
+    public void ParseCases_ReportsFieldsTheParserDidNotFind()
+    {
+        var inputPath = WriteFile("two_cases.txt", TwoParklandCases);
+
+        var second = _service.ParseCases(inputPath, "Parkland").Cases[1];
+
+        Assert.Equal(
+            new[] { "MRN", "DOB", "Path report ID", "Specimen date" },
+            second.MissingFields);
+        Assert.Equal("99999999", second.BirthDateHl7);
+        Assert.Equal("99999999", second.SpecimenDateHl7);
+    }
+
+    [Fact]
+    public void ParseCases_WrongFacility_FindsNoCases()
+    {
+        var inputPath = WriteFile("two_cases.txt", TwoParklandCases);
+
+        Assert.Empty(_service.ParseCases(inputPath, "Portsmouth").Cases);
+        Assert.Empty(_service.ParseCases(inputPath, "SJH").Cases);
+    }
+
+    [Fact]
+    public void ParseCases_ThrowsForMissingFileAndUnknownFacility()
+    {
+        var inputPath = WriteFile("two_cases.txt", TwoParklandCases);
+
+        Assert.Throws<FileNotFoundException>(() => _service.ParseCases("/nonexistent/file.txt", "Parkland"));
+        Assert.Throws<ArgumentException>(() => _service.ParseCases(inputPath, "UnknownFacility"));
+    }
+
+    [Fact]
+    public void WriteHl7_WritesTheSameSegmentsThePreviewShows()
+    {
+        var inputPath = WriteFile("two_cases.txt", TwoParklandCases);
+        var outputPath = Path.Combine(_tempDir, "nested", "two_cases.hl7");
+        var preview = _service.ParseCases(inputPath, "Parkland");
+
+        _service.WriteHl7(preview, outputPath);
+
+        var previewed = preview.Cases.SelectMany(c => _service.BuildHl7Segments(preview, c)).ToArray();
+        Assert.Equal(previewed, File.ReadAllLines(outputPath));
+        Assert.Equal(2, previewed.Count(l => l.StartsWith("MSH|^~\\&|E-Path Case=")));
+        Assert.Contains("OBX|1|TX|||Parkland Medical Center", previewed);
+
+        // The one-call conversion produces the identical file.
+        var direct = _service.ConvertPathologyTextToHl7(inputPath, null, "Parkland");
+        Assert.Equal(string.Join(Environment.NewLine, previewed), direct);
+    }
+
+    [Fact]
+    public void ParseCases_SJH_DerivesBirthYearFromAge()
+    {
+        var text = @"NH24-00001 Patient: 12345 Smith, John Age: 65 Sex: M
+DIAGNOSIS: Adenocarcinoma
+Specimen received: 1/15/2024
+";
+        var inputPath = WriteFile("sjh_preview.txt", text);
+
+        var c = Assert.Single(_service.ParseCases(inputPath, "SJH").Cases);
+
+        var preview = _service.ParseCases(inputPath, "SJH");
+        Assert.Equal("7120300", preview.FacilityNumber);
+        Assert.Equal("NH24-00001", c.PathReportID);
+        Assert.Equal("Smith, John", c.PatientName);
+        Assert.Equal("19599999", c.BirthDateHl7);
+        Assert.Equal("20240115", c.SpecimenDateHl7);
+        Assert.Empty(c.MissingFields);
+    }
+
+    #endregion
+
+    #region DetectFacility
+
+    [Theory]
+    [InlineData(@"C:\reports\Parkland_2026-11.txt", "Parkland")]
+    [InlineData("portsmouth nov 2026.txt", "Portsmouth")]
+    [InlineData("2026-11-FRISBIE.txt", "Frisbie")]
+    [InlineData("sjh_tissue_committee.txt", "SJH")]
+    [InlineData("St. Joseph 2026-11.txt", "SJH")]
+    [InlineData("7120090_2026-11.txt", "Parkland")]
+    [InlineData("6120090_2026-11.txt", "Parkland")]
+    [InlineData("epath-120360-nov.txt", "Portsmouth")]
+    [InlineData("6120380.txt", "Frisbie")]
+    [InlineData("level_1_6120300.txt", "SJH")]
+    [InlineData("7120300_2026-11.txt", "SJH")]
+    public void DetectFacility_ReadsNameOrNumberFromFileName(string path, string expected)
+    {
+        Assert.Equal(expected, _service.DetectFacility(path));
+    }
+
+    [Theory]
+    [InlineData("level_1_2026-11.txt")]            // nothing to go on
+    [InlineData("parkland_vs_frisbie.txt")]        // two facilities
+    [InlineData("parkland_6120360.txt")]           // name and number disagree
+    [InlineData("20261203609.txt")]                // a longer number that only contains one
+    [InlineData("")]
+    public void DetectFacility_ReturnsNullWhenUnclear(string path)
+    {
+        Assert.Null(_service.DetectFacility(path));
+    }
+
+    [Fact]
+    public void DetectFacility_IgnoresFolderNames()
+    {
+        Assert.Null(_service.DetectFacility(Path.Combine("Parkland", "level_1.txt")));
+    }
+
+    #endregion
+
     #region ConvertPathologyTextToHl7 — SJH facility
 
     [Fact]

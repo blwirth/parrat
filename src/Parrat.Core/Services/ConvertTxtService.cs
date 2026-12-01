@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text;
 using System.Text.RegularExpressions;
 using Parrat.Core.Interfaces;
+using Parrat.Core.Models;
 
 namespace Parrat.Core.Services;
 
@@ -28,12 +29,65 @@ public class ConvertTxtService : IConvertTxtService
         ["Parkland"] = new("7120090", "PARKLAND MEDICAL CENTER^300017^CLIA"),
         ["Portsmouth"] = new("7120360", "PORTSMOUTH REGIONAL HOSPITAL^30D1064878^CLIA"),
         ["Frisbie"] = new("7120380", "FRISBIE MEMORIAL HOSPITAL^300014^CLIA"),
-        ["SJH"] = new("120300", "ST JOSEPH HOSPITAL^30D0896420^CLIA")
+        ["SJH"] = new("7120300", "ST JOSEPH HOSPITAL^30D0896420^CLIA")
     };
 
     private record FacilityConfig(string FacilityNum, string CLIA);
 
+    /// <summary>
+    /// Other spellings of a facility that turn up in file names, lower case
+    /// with nothing but letters and digits. The facility's own name is always
+    /// recognised and need not be listed.
+    /// </summary>
+    private static readonly Dictionary<string, string[]> FacilityAliases = new()
+    {
+        ["SJH"] = new[] { "stjoseph", "saintjoseph" }
+    };
+
+    public IReadOnlyList<string> FacilityNames { get; } = FacilityConfigs.Keys.ToList();
+
     public string ConvertPathologyTextToHl7(string inputPath, string? outputPath, string facilityName, bool previewOnly = false)
+    {
+        var preview = ParseCases(inputPath, facilityName);
+
+        if (previewOnly)
+            return $"Preview: {preview.Cases.Count} cases parsed from {Path.GetFileName(inputPath)}";
+
+        if (!string.IsNullOrEmpty(outputPath))
+            WriteHl7(preview, outputPath);
+
+        return string.Join(Environment.NewLine, BuildAllSegments(preview));
+    }
+
+    public string? DetectFacility(string inputPath)
+    {
+        var fileName = Path.GetFileNameWithoutExtension(inputPath);
+        if (string.IsNullOrWhiteSpace(fileName))
+            return null;
+
+        var letters = new string(fileName.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        var numbers = Regex.Matches(fileName, @"\d+").Select(m => m.Value).ToList();
+
+        var matches = new List<string>();
+        foreach (var (name, config) in FacilityConfigs)
+        {
+            var names = new List<string> { name.ToLowerInvariant() };
+            if (FacilityAliases.TryGetValue(name, out var aliases))
+                names.AddRange(aliases);
+
+            // Facility numbers are compared on their last six digits, so the
+            // same facility is found whichever leading digit the file uses.
+            var core = config.FacilityNum.Length > 6 ? config.FacilityNum[^6..] : config.FacilityNum;
+
+            if (names.Any(letters.Contains) || numbers.Any(n => n.Length <= 7 && n.EndsWith(core)))
+                matches.Add(name);
+        }
+
+        // A name that points at two facilities is no better than none.
+        return matches.Count == 1 ? matches[0] : null;
+    }
+
+    public PathologyTextPreview ParseCases(string inputPath, string facilityName)
     {
         if (!File.Exists(inputPath))
             throw new FileNotFoundException($"Input file not found: {inputPath}");
@@ -41,57 +95,69 @@ public class ConvertTxtService : IConvertTxtService
         if (!FacilityConfigs.TryGetValue(facilityName, out var config))
             throw new ArgumentException($"Unknown facility: {facilityName}");
 
-        var cases = facilityName == "SJH"
+        bool isSjh = facilityName == "SJH";
+        var cases = isSjh
             ? GetSJHCases(inputPath)
             : GetStandardCases(inputPath, facilityName);
 
-        if (previewOnly)
-            return $"Preview: {cases.Count} cases parsed from {Path.GetFileName(inputPath)}";
-
-        var hl7Lines = new List<string>();
-
-        foreach (var caseData in cases)
+        return new PathologyTextPreview
         {
-            string birthDateHL7;
-            string specimenDateHL7;
-
-            if (facilityName == "SJH")
+            InputPath = inputPath,
+            FacilityName = facilityName,
+            FacilityNumber = config.FacilityNum,
+            Clia = config.CLIA,
+            Cases = cases.Select(c => new PathologyTextCase
             {
-                birthDateHL7 = caseData.BirthDate;
-                specimenDateHL7 = caseData.SpecimenDateObj.HasValue
-                    ? caseData.SpecimenDateObj.Value.ToString("yyyyMMdd")
-                    : UnknownDate;
-            }
-            else
-            {
-                birthDateHL7 = ConvertDateToHL7(caseData.BirthDate);
-                specimenDateHL7 = ConvertDateToHL7(caseData.SpecimenDate);
-            }
+                CaseNumber = c.CaseNumber,
+                NameLast = c.NameLast,
+                NameFirst = c.NameFirst,
+                NameMiddle = c.NameMiddle,
+                BirthDate = c.BirthDate,
+                Sex = c.Sex,
+                MedicalRecordNumber = c.MedicalRecordNumber,
+                SpecimenDate = c.SpecimenDate,
+                PathReportID = c.PathReportID,
+                // SJH reports carry an age, not a birth date, so BirthDate is
+                // already the HL7 value derived from it.
+                BirthDateHl7 = isSjh ? c.BirthDate : ConvertDateToHL7(c.BirthDate),
+                SpecimenDateHl7 = isSjh
+                    ? (c.SpecimenDateObj.HasValue ? c.SpecimenDateObj.Value.ToString("yyyyMMdd") : UnknownDate)
+                    : ConvertDateToHL7(c.SpecimenDate),
+                TextLines = c.TextLines
+            }).ToList()
+        };
+    }
 
-            var msh = $"MSH|^~\\&|E-Path Case={caseData.CaseNumber}|{config.CLIA}|E-Path|NHSCR|{UnknownDate}||ORU^R01^ORU_R01||P|2.5.1|||||USA||ENG||VOL_V_40_ORU_R01^NAACCR_CP";
-            var pid = $"PID|1||{caseData.MedicalRecordNumber}^^^^MR^~^^^^SS||{caseData.NameLast}^{caseData.NameFirst}^{caseData.NameMiddle}||{birthDateHL7}|{caseData.Sex}|||Unknown^^Unknown^ZZ^99999|||";
-            var obr = $"OBR|1||{caseData.PathReportID}||||{specimenDateHL7}||||||||||||||||||F||||||||";
-
-            hl7Lines.Add(msh);
-            hl7Lines.Add(pid);
-            hl7Lines.Add(obr);
-
-            for (int i = 0; i < caseData.TextLines.Count; i++)
-            {
-                hl7Lines.Add($"OBX|{i + 1}|TX|||{caseData.TextLines[i]}");
-            }
-        }
-
-        if (!string.IsNullOrEmpty(outputPath))
+    public IReadOnlyList<string> BuildHl7Segments(PathologyTextPreview preview, PathologyTextCase caseData)
+    {
+        var segments = new List<string>(caseData.TextLines.Count + 3)
         {
-            var outputDir = Path.GetDirectoryName(outputPath);
-            if (!string.IsNullOrEmpty(outputDir) && !Directory.Exists(outputDir))
-                Directory.CreateDirectory(outputDir);
+            $"MSH|^~\\&|E-Path Case={caseData.CaseNumber}|{preview.Clia}|E-Path|NHSCR|{UnknownDate}||ORU^R01^ORU_R01||P|2.5.1|||||USA||ENG||VOL_V_40_ORU_R01^NAACCR_CP",
+            $"PID|1||{caseData.MedicalRecordNumber}^^^^MR^~^^^^SS||{caseData.NameLast}^{caseData.NameFirst}^{caseData.NameMiddle}||{caseData.BirthDateHl7}|{caseData.Sex}|||Unknown^^Unknown^ZZ^99999|||",
+            $"OBR|1||{caseData.PathReportID}||||{caseData.SpecimenDateHl7}||||||||||||||||||F||||||||"
+        };
 
-            File.WriteAllLines(outputPath, hl7Lines, Encoding.UTF8);
-        }
+        for (int i = 0; i < caseData.TextLines.Count; i++)
+            segments.Add($"OBX|{i + 1}|TX|||{caseData.TextLines[i]}");
 
-        return string.Join(Environment.NewLine, hl7Lines);
+        return segments;
+    }
+
+    public void WriteHl7(PathologyTextPreview preview, string outputPath)
+    {
+        var outputDir = Path.GetDirectoryName(outputPath);
+        if (!string.IsNullOrEmpty(outputDir) && !Directory.Exists(outputDir))
+            Directory.CreateDirectory(outputDir);
+
+        File.WriteAllLines(outputPath, BuildAllSegments(preview), Encoding.UTF8);
+    }
+
+    private List<string> BuildAllSegments(PathologyTextPreview preview)
+    {
+        var lines = new List<string>();
+        foreach (var caseData in preview.Cases)
+            lines.AddRange(BuildHl7Segments(preview, caseData));
+        return lines;
     }
 
     public List<Dictionary<string, object>> GetPreviewCases(string inputPath, string facilityName)
