@@ -656,15 +656,21 @@ The PDF must first be converted to plain text (`.txt`) using Adobe Acrobat.
 
 To convert a text file:
 
-. Select *Convert TXT* from the *File* menu
-. Browse to the input file
-. Select the correct facility from the dropdown
+. Select *Convert .txt to .hl7* from the *File* menu
+. Click *Browse...* and choose the input file, or paste its path into *Input file* and press `Enter`
+. Check the facility in the dropdown and correct it if needed
 
-If an incorrect facility is selected, the status label indicates no cases found.
+When the file name contains a facility's name (for example `Parkland_2026-11.txt`) or its facility number, that facility is selected automatically and the status line says so. Otherwise the facility already selected is kept.
 
-A summary of parsed cases is shown for quality review. Missing fields indicate parsing failures requiring manual review. Cases with unusually high line counts may represent improperly split cases.
+The file is parsed as soon as it is chosen, and again whenever the facility is changed. Nothing is written until *Convert to HL7* is clicked.
 
-If the results appear correct, select *Convert to HL7*.
+*Parsed Cases* lists every case the facility's parser found. Selecting a case shows its parsed fields, its original text, and the HL7 that will be written for it. Use this to confirm the parser still fits the report layout:
+
+* If the wrong facility is selected, the status line reports that no cases were found and *Convert to HL7* stays disabled.
+* A field the parser could not find is shown as `(missing)` and highlighted, and the status line counts the cases affected. Missing fields usually mean the layout of the source report has changed and need manual review.
+* Click the *Text Lines* header to sort by line count. A case with an unusually high count may be two cases that were not split apart.
+
+If the results appear correct, select *Convert to HL7* and choose where to save the file. The file is written from the cases shown in the preview. The dialog stays open afterwards so another file can be converted.
 
 === Converting ePath .dat to HL7
 
