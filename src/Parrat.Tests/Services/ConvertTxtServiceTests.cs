@@ -420,6 +420,192 @@ Diagnosis text
 
     #endregion
 
+    #region SuggestOutputFileName
+
+    [Theory]
+    [InlineData("2025_6120090_Parkland_11.txt", "Parkland", "2025_Parkland_7120090_11.hl7")]
+    [InlineData("Parkland_2025_01.txt", "Parkland", "2025_Parkland_7120090_01.hl7")]
+    [InlineData("Parkland_2026-11.txt", "Parkland", "2026_Parkland_7120090_11.hl7")]
+    [InlineData("7120360_202504.txt", "Portsmouth", "2025_Portsmouth_7120360_04.hl7")]
+    [InlineData("portsmouth nov 2026.txt", "Portsmouth", "2026_Portsmouth_7120360_11.hl7")]
+    [InlineData("level_1_2026-03_frisbie.txt", "Frisbie", "2026_Frisbie_7120380_03.hl7")]
+    [InlineData("120300_2025_4.txt", "SJH", "2025_SJH_7120300_04.hl7")]
+    public void SuggestOutputFileName_UsesYearAndMonthFromTheFileName(string fileName, string facility, string expected)
+    {
+        var preview = new PathologyTextPreview
+        {
+            InputPath = Path.Combine(_tempDir, fileName),
+            FacilityName = facility,
+            FacilityNumber = _service.ParseCases(WriteFile("empty.txt", ""), facility).FacilityNumber
+        };
+
+        Assert.Equal(expected, _service.SuggestOutputFileName(preview));
+    }
+
+    [Theory]
+    [InlineData("parkland.txt")]                 // no year or month
+    [InlineData("parkland_2025.txt")]            // no month
+    [InlineData("parkland_2025_01_05.txt")]      // two possible months
+    [InlineData("parkland_2024_2025_03.txt")]    // two years
+    public void SuggestOutputFileName_FallsBackToTheCommonestSpecimenMonth(string fileName)
+    {
+        var preview = new PathologyTextPreview
+        {
+            InputPath = Path.Combine(_tempDir, fileName),
+            FacilityName = "Parkland",
+            FacilityNumber = "7120090",
+            Cases = new[]
+            {
+                new PathologyTextCase { SpecimenDateHl7 = "20250630" },
+                new PathologyTextCase { SpecimenDateHl7 = "20250702" },
+                new PathologyTextCase { SpecimenDateHl7 = "20250715" },
+                new PathologyTextCase { SpecimenDateHl7 = "99999999" },
+                new PathologyTextCase { SpecimenDateHl7 = "" }
+            }
+        };
+
+        Assert.Equal("2025_Parkland_7120090_07.hl7", _service.SuggestOutputFileName(preview));
+    }
+
+    [Fact]
+    public void SuggestOutputFileName_KeepsTheInputNameWhenNoMonthIsKnown()
+    {
+        var preview = new PathologyTextPreview
+        {
+            InputPath = Path.Combine(_tempDir, "level_one.txt"),
+            FacilityName = "Parkland",
+            FacilityNumber = "7120090"
+        };
+
+        Assert.Equal("level_one_7120090.hl7", _service.SuggestOutputFileName(preview));
+    }
+
+    #endregion
+
+    #region Folders
+
+    private string MakeFolder(params string[] names)
+    {
+        var folder = Path.Combine(_tempDir, "Parkland", "2025");
+        Directory.CreateDirectory(folder);
+        foreach (var name in names)
+            File.WriteAllText(Path.Combine(folder, name), TwoParklandCases);
+        return folder;
+    }
+
+    [Fact]
+    public void DetectFolderFacility_ReadsTheFileNames()
+    {
+        var folder = Path.Combine(_tempDir, "inbox");
+        Directory.CreateDirectory(folder);
+        File.WriteAllText(Path.Combine(folder, "2025_6120380_01.txt"), "");
+        File.WriteAllText(Path.Combine(folder, "notes.txt"), "");
+
+        Assert.Equal("Frisbie", _service.DetectFolderFacility(folder));
+    }
+
+    [Fact]
+    public void DetectFolderFacility_FallsBackToTheFolderNames()
+    {
+        Assert.Equal("Parkland", _service.DetectFolderFacility(MakeFolder("01.txt", "02.txt")));
+    }
+
+    [Fact]
+    public void DetectFolderFacility_ReturnsNullWhenFilesNameTwoFacilities()
+    {
+        Assert.Null(_service.DetectFolderFacility(MakeFolder("parkland_01.txt", "frisbie_01.txt")));
+    }
+
+    [Fact]
+    public void PlanFolder_GivesEachReportItsOwnOutput()
+    {
+        var folder = MakeFolder("Parkland_2025_02.txt", "Parkland_2025_01.txt");
+        File.WriteAllText(Path.Combine(folder, "readme.md"), "not a report");
+
+        var plan = _service.PlanFolder(folder, "Parkland");
+
+        Assert.Equal(
+            new[] { "2025_Parkland_7120090_01.hl7", "2025_Parkland_7120090_02.hl7" },
+            plan.ToConvert.Select(f => Path.GetFileName(f.OutputPath)));
+        Assert.All(plan.ToConvert, f => Assert.Equal(folder, Path.GetDirectoryName(f.OutputPath)));
+        Assert.All(plan.ToConvert, f => Assert.Equal(2, f.Preview.Cases.Count));
+        Assert.Empty(plan.AlreadyConverted);
+        Assert.Empty(plan.NoCases);
+    }
+
+    [Theory]
+    [InlineData("2025_Parkland_7120090_01.hl7")]   // current naming
+    [InlineData("Parkland_2025_01_7120090.hl7")]   // earlier naming
+    [InlineData("Parkland_2025_01.hl7")]           // same name as the report
+    public void PlanFolder_LeavesOutReportsThatAlreadyHaveAnHl7(string existing)
+    {
+        var folder = MakeFolder("Parkland_2025_01.txt", "Parkland_2025_02.txt");
+        File.WriteAllText(Path.Combine(folder, existing), "");
+
+        var plan = _service.PlanFolder(folder, "Parkland");
+
+        var converted = Assert.Single(plan.AlreadyConverted);
+        Assert.Equal("Parkland_2025_01.txt", Path.GetFileName(converted.Preview.InputPath));
+        Assert.Equal(existing, Path.GetFileName(converted.OutputPath));
+        var pending = Assert.Single(plan.ToConvert);
+        Assert.Equal("2025_Parkland_7120090_02.hl7", Path.GetFileName(pending.OutputPath));
+    }
+
+    [Fact]
+    public void PlanFolder_ListsFilesWithNoCases()
+    {
+        var folder = MakeFolder("Parkland_2025_01.txt");
+        File.WriteAllText(Path.Combine(folder, "notes.txt"), "nothing to parse here");
+
+        var plan = _service.PlanFolder(folder, "Parkland");
+
+        Assert.Single(plan.ToConvert);
+        Assert.Equal("notes.txt", Path.GetFileName(Assert.Single(plan.NoCases)));
+    }
+
+    [Fact]
+    public void PlanFolder_ListsMonthsWithNoReport()
+    {
+        var months = new[] { 1, 2, 4, 5, 6, 8, 9, 10, 11, 12 };
+        var folder = MakeFolder(months.Select(m => $"Parkland_2025_{m:D2}.txt").ToArray());
+        // Counts as covered whether or not it has been converted yet.
+        File.WriteAllText(Path.Combine(folder, "2025_Parkland_7120090_01.hl7"), "");
+
+        var plan = _service.PlanFolder(folder, "Parkland");
+
+        Assert.Equal(new[] { 3, 7 }, plan.MissingMonths);
+    }
+
+    [Fact]
+    public void PlanFolder_ListsNoMissingMonthsWhenReportsSpanTwoYears()
+    {
+        var folder = MakeFolder("Parkland_2024_12.txt", "Parkland_2025_01.txt");
+
+        Assert.Empty(_service.PlanFolder(folder, "Parkland").MissingMonths);
+    }
+
+    [Fact]
+    public void PlanFolder_ExpectsNoMonthsOfAFutureYear()
+    {
+        var folder = MakeFolder($"Parkland_{DateTime.Today.Year + 1}_01.txt");
+
+        Assert.Empty(_service.PlanFolder(folder, "Parkland").MissingMonths);
+    }
+
+    [Fact]
+    public void PlanFolder_KeepsInputNamesWhenTwoReportsShareAMonth()
+    {
+        var folder = MakeFolder("Parkland_2025_01.txt", "Parkland_2025_01_part2.txt");
+
+        var plan = _service.PlanFolder(folder, "Parkland");
+
+        Assert.Equal(
+            new[] { "Parkland_2025_01_7120090.hl7", "Parkland_2025_01_part2_7120090.hl7" },
+            plan.ToConvert.Select(f => Path.GetFileName(f.OutputPath)));
+    }
+
+    #endregion
+
     #region ConvertPathologyTextToHl7 — SJH facility
 
     [Fact]

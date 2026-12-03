@@ -16,6 +16,28 @@ public interface IConvertTxtService
     /// </summary>
     string? DetectFacility(string inputPath);
 
+    /// <summary>
+    /// The name to offer for a report's HL7 output: year, facility name,
+    /// facility number and month, as in "2025_Parkland_7120090_04.hl7". The
+    /// year and month come from the report's file name, or failing that from
+    /// the month most of its specimens were collected in.
+    /// </summary>
+    string SuggestOutputFileName(PathologyTextPreview preview);
+
+    /// <summary>
+    /// The one facility a folder of reports points to: by its text files'
+    /// names, or failing that by the folder's own name or its parent's.
+    /// Null when nothing, or more than one facility, is named.
+    /// </summary>
+    string? DetectFolderFacility(string folderPath);
+
+    /// <summary>
+    /// Parses every .txt file directly inside a folder with one facility's
+    /// parser and works out the HL7 file each would be written to. A report
+    /// whose HL7 file is already in the folder is listed as converted.
+    /// </summary>
+    PathologyTextFolderPlan PlanFolder(string folderPath, string facilityName);
+
     /// <summary>Parses a pathology text report with the named facility's parser.</summary>
     PathologyTextPreview ParseCases(string inputPath, string facilityName);
 

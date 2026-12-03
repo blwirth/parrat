@@ -112,3 +112,35 @@ public sealed class PathologyTextPreview
     public string Clia { get; init; } = "";
     public IReadOnlyList<PathologyTextCase> Cases { get; init; } = Array.Empty<PathologyTextCase>();
 }
+
+/// <summary>One report in a folder, with the HL7 file it is, or was, written to.</summary>
+public sealed class PathologyTextFolderFile
+{
+    public PathologyTextPreview Preview { get; init; } = new();
+    public string OutputPath { get; init; } = "";
+}
+
+/// <summary>
+/// What converting a folder of pathology text reports would do: one HL7 file
+/// per report, leaving out reports that already have one.
+/// </summary>
+public sealed class PathologyTextFolderPlan
+{
+    public string FolderPath { get; init; } = "";
+    public string FacilityName { get; init; } = "";
+
+    /// <summary>Reports with cases and no HL7 file yet, in file-name order.</summary>
+    public IReadOnlyList<PathologyTextFolderFile> ToConvert { get; init; } = Array.Empty<PathologyTextFolderFile>();
+
+    /// <summary>Reports whose HL7 file is already in the folder.</summary>
+    public IReadOnlyList<PathologyTextFolderFile> AlreadyConverted { get; init; } = Array.Empty<PathologyTextFolderFile>();
+
+    /// <summary>Text files the facility's parser found no cases in.</summary>
+    public IReadOnlyList<string> NoCases { get; init; } = Array.Empty<string>();
+
+    /// <summary>
+    /// Months (1 to 12) of the folder's year that no report covers. Empty
+    /// when the reports are not all for one year.
+    /// </summary>
+    public IReadOnlyList<int> MissingMonths { get; init; } = Array.Empty<int>();
+}

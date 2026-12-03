@@ -87,6 +87,198 @@ public class ConvertTxtService : IConvertTxtService
         return matches.Count == 1 ? matches[0] : null;
     }
 
+    private static IEnumerable<string> TextFilesIn(string folderPath) =>
+        Directory.EnumerateFiles(folderPath)
+            .Where(f => Path.GetExtension(f).Equals(".txt", StringComparison.OrdinalIgnoreCase))
+            .OrderBy(f => Path.GetFileName(f), StringComparer.OrdinalIgnoreCase);
+
+    public string? DetectFolderFacility(string folderPath)
+    {
+        if (!Directory.Exists(folderPath))
+            return null;
+
+        var fromFiles = TextFilesIn(folderPath)
+            .Select(DetectFacility)
+            .Where(f => f != null)
+            .Distinct()
+            .ToList();
+        if (fromFiles.Count > 0)
+            return fromFiles.Count == 1 ? fromFiles[0] : null;
+
+        // Typically <facility>\<year>, so the name is one or two levels up.
+        var folder = new DirectoryInfo(Path.GetFullPath(folderPath));
+        for (int level = 0; level < 2 && folder != null; level++, folder = folder.Parent)
+        {
+            var detected = DetectFacility(folder.Name + ".txt");
+            if (detected != null) return detected;
+        }
+
+        return null;
+    }
+
+    public PathologyTextFolderPlan PlanFolder(string folderPath, string facilityName)
+    {
+        if (!Directory.Exists(folderPath))
+            throw new DirectoryNotFoundException($"Input folder not found: {folderPath}");
+
+        var parsed = new List<PathologyTextPreview>();
+        var noCases = new List<string>();
+        foreach (var file in TextFilesIn(folderPath))
+        {
+            var preview = ParseCases(file, facilityName);
+            if (preview.Cases.Count == 0) noCases.Add(file);
+            else parsed.Add(preview);
+        }
+
+        // Two reports for the same month cannot share an output name; each
+        // then keeps its own input name instead.
+        var clashing = parsed
+            .GroupBy(SuggestOutputFileName, StringComparer.OrdinalIgnoreCase)
+            .Where(g => g.Count() > 1)
+            .SelectMany(g => g)
+            .ToHashSet();
+
+        var toConvert = new List<PathologyTextFolderFile>();
+        var alreadyConverted = new List<PathologyTextFolderFile>();
+        foreach (var preview in parsed)
+        {
+            var inputName = Path.GetFileNameWithoutExtension(preview.InputPath);
+            var ownName = $"{inputName}_{preview.FacilityNumber}.hl7";
+            var outputName = clashing.Contains(preview) ? ownName : SuggestOutputFileName(preview);
+
+            // Also counts files written under the earlier naming, so a folder
+            // converted before the names changed is not converted twice.
+            var existing = new[] { outputName, ownName, $"{inputName}.hl7" }
+                .Select(name => Path.Combine(folderPath, name))
+                .FirstOrDefault(File.Exists);
+
+            if (existing != null)
+                alreadyConverted.Add(new PathologyTextFolderFile { Preview = preview, OutputPath = existing });
+            else
+                toConvert.Add(new PathologyTextFolderFile { Preview = preview, OutputPath = Path.Combine(folderPath, outputName) });
+        }
+
+        return new PathologyTextFolderPlan
+        {
+            FolderPath = folderPath,
+            FacilityName = facilityName,
+            ToConvert = toConvert,
+            AlreadyConverted = alreadyConverted,
+            NoCases = noCases,
+            MissingMonths = FindMissingMonths(parsed, DateTime.Today)
+        };
+    }
+
+    private static readonly string[] MonthAbbreviations =
+        { "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec" };
+
+    public string SuggestOutputFileName(PathologyTextPreview preview)
+    {
+        var inputName = Path.GetFileNameWithoutExtension(preview.InputPath);
+
+        return PeriodOf(preview) is var (year, month)
+            ? $"{year:D4}_{preview.FacilityName}_{preview.FacilityNumber}_{month:D2}.hl7"
+            : $"{inputName}_{preview.FacilityNumber}.hl7";
+    }
+
+    /// <summary>
+    /// The year and month a report covers: as its file name states, or
+    /// failing that the month most of its specimens were collected in.
+    /// </summary>
+    private static (int Year, int Month)? PeriodOf(PathologyTextPreview preview) =>
+        ReadPeriodFromFileName(Path.GetFileNameWithoutExtension(preview.InputPath), preview.FacilityNumber)
+            ?? MostCommonSpecimenMonth(preview.Cases);
+
+    /// <summary>
+    /// The months of the year a folder's reports cover that have no report.
+    /// Empty unless every report is for the same year; for the current year,
+    /// only months that have already ended are expected.
+    /// </summary>
+    private static IReadOnlyList<int> FindMissingMonths(IReadOnlyCollection<PathologyTextPreview> reports, DateTime today)
+    {
+        var periods = reports.Select(PeriodOf).ToList();
+        if (periods.Count == 0 || periods.Any(p => p == null))
+            return Array.Empty<int>();
+
+        var years = periods.Select(p => p!.Value.Year).Distinct().ToList();
+        if (years.Count != 1)
+            return Array.Empty<int>();
+
+        int expected = years[0] < today.Year ? 12 : years[0] == today.Year ? today.Month - 1 : 0;
+        var present = periods.Select(p => p!.Value.Month).ToHashSet();
+        return Enumerable.Range(1, expected).Where(m => !present.Contains(m)).ToList();
+    }
+
+    /// <summary>
+    /// The year and month a file name states, or null unless it states
+    /// exactly one of each. The facility number is not mistaken for either.
+    /// </summary>
+    private static (int Year, int Month)? ReadPeriodFromFileName(string fileName, string facilityNumber)
+    {
+        var core = facilityNumber.Length > 6 ? facilityNumber[^6..] : facilityNumber;
+        var numbers = Regex.Matches(fileName, @"\d+")
+            .Select(m => m.Value)
+            .Where(n => !(n.Length is 6 or 7 && n.EndsWith(core)))
+            .ToList();
+
+        var years = new List<int>();
+        var months = new List<int>();
+
+        foreach (var n in numbers)
+        {
+            if (n.Length == 4 && IsYear(n))
+            {
+                years.Add(int.Parse(n));
+            }
+            else if (n.Length == 6 && IsYear(n[..4]) && IsMonth(n[4..]))
+            {
+                years.Add(int.Parse(n[..4]));
+                months.Add(int.Parse(n[4..]));
+            }
+        }
+
+        // Months are normally written with two digits; a lone digit is only
+        // taken as the month when there is no two-digit candidate.
+        if (months.Count == 0)
+            months.AddRange(numbers.Where(n => n.Length == 2 && IsMonth(n)).Select(int.Parse));
+        if (months.Count == 0)
+            months.AddRange(numbers.Where(n => n.Length == 1 && IsMonth(n)).Select(int.Parse));
+        if (months.Count == 0)
+        {
+            foreach (Match word in Regex.Matches(fileName.ToLowerInvariant(), "[a-z]+"))
+            {
+                var index = word.Length >= 3 ? Array.IndexOf(MonthAbbreviations, word.Value[..3]) : -1;
+                if (index < 0) continue;
+                var fullName = CultureInfo.InvariantCulture.DateTimeFormat.GetMonthName(index + 1).ToLowerInvariant();
+                if (fullName.StartsWith(word.Value))
+                    months.Add(index + 1);
+            }
+        }
+
+        return years.Distinct().Count() == 1 && months.Distinct().Count() == 1
+            ? (years[0], months[0])
+            : null;
+
+        static bool IsYear(string digits) => digits.StartsWith("19") || digits.StartsWith("20");
+        static bool IsMonth(string digits) => int.Parse(digits) is >= 1 and <= 12;
+    }
+
+    /// <summary>The year and month most of the cases' specimens were collected in.</summary>
+    private static (int Year, int Month)? MostCommonSpecimenMonth(IEnumerable<PathologyTextCase> cases)
+    {
+        var commonest = cases
+            .Select(c => c.SpecimenDateHl7)
+            .Where(d => d.Length == 8 && d != UnknownDate && d.All(char.IsDigit))
+            .GroupBy(d => d[..6])
+            .OrderByDescending(g => g.Count())
+            .ThenByDescending(g => g.Key)
+            .FirstOrDefault();
+
+        return commonest == null
+            ? null
+            : (int.Parse(commonest.Key[..4]), int.Parse(commonest.Key[4..]));
+    }
+
     public PathologyTextPreview ParseCases(string inputPath, string facilityName)
     {
         if (!File.Exists(inputPath))

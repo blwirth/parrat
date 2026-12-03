@@ -6,9 +6,10 @@ using Parrat.Core.Models;
 namespace Parrat.UI.Forms;
 
 /// <summary>
-/// Convert .txt to .hl7: parses a pathology text report with one facility's
-/// parser and shows every parsed case before anything is written, so a parser
-/// that no longer fits the source layout is visible up front.
+/// Convert .txt to .hl7: parses a pathology text report, or every report in
+/// a folder, with one facility's parser and shows every parsed case before
+/// anything is written, so a parser that no longer fits the source layout is
+/// visible up front. A folder is written as one HL7 file per report.
 /// Ported from button-handlers/btnConvertTxt.ps1.
 /// </summary>
 public class ConvertTxtForm : ParratFormBase
@@ -40,6 +41,7 @@ public class ConvertTxtForm : ParratFormBase
 
     private TextBox _txtInput = null!;
     private Button _btnBrowse = null!;
+    private Button _btnBrowseFolder = null!;
     private ComboBox _cmbFacility = null!;
     private Button _btnConvert = null!;
     private Label _lblStatus = null!;
@@ -51,11 +53,21 @@ public class ConvertTxtForm : ParratFormBase
     private SplitContainer _splitRight = null!;
     private SplitContainer _splitBottom = null!;
 
-    private PathologyTextPreview? _preview;
+    /// <summary>A grid row: a case and the report it came from.</summary>
+    private sealed record CaseRow(PathologyTextPreview Preview, PathologyTextCase Case);
+
+    /// <summary>The reports on screen: one for a file, any number for a folder.</summary>
+    private IReadOnlyList<PathologyTextPreview> _previews = Array.Empty<PathologyTextPreview>();
+
+    /// <summary>Set while a folder is loaded; null for a single file.</summary>
+    private PathologyTextFolderPlan? _folderPlan;
+
+    private IEnumerable<PathologyTextCase> AllCases => _previews.SelectMany(p => p.Cases);
     private bool _suppressFacilityReload;
     private bool _facilityDetected;
     private bool _hasUnsavedEdits;
     private Font? _editedFont;
+    private readonly ToolTip _statusTip = new();
 
     public ConvertTxtForm(IConvertTxtService convertTxtService, IParratLogger logger)
     {
@@ -65,8 +77,8 @@ public class ConvertTxtForm : ParratFormBase
     }
 
     /// <summary>
-    /// Parses a file as if it had been picked with Browse, optionally
-    /// switching the facility first.
+    /// Parses a file or a folder as if it had been picked with Browse,
+    /// optionally switching the facility first.
     /// </summary>
     public void LoadFile(string inputPath, string? facilityName = null)
     {
@@ -83,18 +95,23 @@ public class ConvertTxtForm : ParratFormBase
     }
 
     /// <summary>
-    /// Parses the file named in the input box after picking its facility from
-    /// the file name. When the name gives nothing away, the facility already
-    /// selected is kept.
+    /// Parses the file or folder named in the input box after picking its
+    /// facility from the file names. When they give nothing away, the facility
+    /// already selected is kept.
     /// </summary>
     private void LoadNewFile()
     {
         if (!ConfirmDiscardEdits()) return;
 
-        var detected = _convertTxtService.DetectFacility(_txtInput.Text.Trim().Trim('"'));
+        var inputPath = InputPath;
+        var detected = Directory.Exists(inputPath)
+            ? _convertTxtService.DetectFolderFacility(inputPath)
+            : _convertTxtService.DetectFacility(inputPath);
         _facilityDetected = detected != null && SelectFacility(detected);
         LoadAndPreview();
     }
+
+    private string InputPath => _txtInput.Text.Trim().Trim('"');
 
     private bool SelectFacility(string facilityName)
     {
@@ -122,7 +139,7 @@ public class ConvertTxtForm : ParratFormBase
 
         var lblInput = new Label
         {
-            Text = "&Input file:",
+            Text = "&Input file or folder:",
             Location = new Point(10, 12),
             AutoSize = true
         };
@@ -131,9 +148,9 @@ public class ConvertTxtForm : ParratFormBase
         {
             Name = "txtInput",
             Location = new Point(10, 34),
-            Width = clientWidth - 120,
+            Width = clientWidth - 250,
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
-            AccessibleName = "Input file"
+            AccessibleName = "Input file or folder"
         };
         _txtInput.KeyDown += (_, e) =>
         {
@@ -147,11 +164,21 @@ public class ConvertTxtForm : ParratFormBase
         {
             Name = "btnBrowse",
             Text = "&Browse...",
-            Location = new Point(clientWidth - 100, 32),
+            Location = new Point(clientWidth - 230, 32),
             Size = new Size(90, 27),
             Anchor = AnchorStyles.Top | AnchorStyles.Right
         };
         _btnBrowse.Click += (_, _) => OnBrowse();
+
+        _btnBrowseFolder = new Button
+        {
+            Name = "btnBrowseFolder",
+            Text = "Browse f&older...",
+            Location = new Point(clientWidth - 132, 32),
+            Size = new Size(122, 27),
+            Anchor = AnchorStyles.Top | AnchorStyles.Right
+        };
+        _btnBrowseFolder.Click += (_, _) => OnBrowseFolder();
 
         var lblFacility = new Label
         {
@@ -178,7 +205,8 @@ public class ConvertTxtForm : ParratFormBase
             if (!ConfirmDiscardEdits())
             {
                 // Put the dropdown back on the facility the cases were parsed with.
-                if (_preview != null) SelectFacility(_preview.FacilityName);
+                var loaded = _folderPlan?.FacilityName ?? _previews.FirstOrDefault()?.FacilityName;
+                if (loaded != null) SelectFacility(loaded);
                 return;
             }
 
@@ -201,7 +229,7 @@ public class ConvertTxtForm : ParratFormBase
         _lblStatus = new Label
         {
             Name = "lblStatus",
-            Text = "Select input file to begin",
+            Text = "Select an input file or folder to begin",
             Location = new Point(398, 73),
             Size = new Size(clientWidth - 408, 20),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
@@ -212,7 +240,7 @@ public class ConvertTxtForm : ParratFormBase
 
         topPanel.Controls.AddRange(new Control[]
         {
-            lblInput, _txtInput, _btnBrowse, lblFacility, _cmbFacility, _btnConvert, _lblStatus
+            lblInput, _txtInput, _btnBrowse, _btnBrowseFolder, lblFacility, _cmbFacility, _btnConvert, _lblStatus
         });
 
         // ── Left: parsed cases ──
@@ -233,6 +261,8 @@ public class ConvertTxtForm : ParratFormBase
         };
         // Keeps each header on one line; wrapped headers let the columns size narrower than their titles.
         _gridCases.ColumnHeadersDefaultCellStyle.WrapMode = DataGridViewTriState.False;
+        // Shown for a folder only: the report each case came from.
+        _gridCases.Columns.Add(new DataGridViewTextBoxColumn { Name = "Source", HeaderText = "Source", ReadOnly = true, Visible = false });
         _gridCases.Columns.Add(new DataGridViewTextBoxColumn { Name = "CaseNum", HeaderText = "Case #", ValueType = typeof(int), ReadOnly = true });
         _gridCases.Columns.Add("PatientName", "Patient Name");
         _gridCases.Columns.Add("MRN", "MRN");
@@ -336,9 +366,8 @@ public class ConvertTxtForm : ParratFormBase
             Title = "Select Input Pathology Text File"
         };
 
-        var current = _txtInput.Text.Trim();
-        if (current.Length > 0 && Directory.Exists(Path.GetDirectoryName(current)))
-            ofd.InitialDirectory = Path.GetDirectoryName(current);
+        var current = CurrentFolder();
+        if (current != null) ofd.InitialDirectory = current;
 
         if (ofd.ShowDialog(this) != DialogResult.OK) return;
 
@@ -346,17 +375,46 @@ public class ConvertTxtForm : ParratFormBase
         LoadNewFile();
     }
 
+    private void OnBrowseFolder()
+    {
+        using var fbd = new FolderBrowserDialog
+        {
+            Description = "Select a folder of pathology text files. Each .txt file is converted to its own .hl7 file.",
+            UseDescriptionForTitle = true,
+            ShowNewFolderButton = false
+        };
+
+        var current = CurrentFolder();
+        if (current != null) fbd.InitialDirectory = current;
+
+        if (fbd.ShowDialog(this) != DialogResult.OK) return;
+
+        _txtInput.Text = fbd.SelectedPath;
+        LoadNewFile();
+    }
+
+    /// <summary>The folder the input box points at or into, if it exists.</summary>
+    private string? CurrentFolder()
+    {
+        var current = InputPath;
+        if (current.Length == 0) return null;
+        if (Directory.Exists(current)) return current;
+        var parent = Path.GetDirectoryName(current);
+        return Directory.Exists(parent) ? parent : null;
+    }
+
     private void LoadAndPreview()
     {
-        var inputPath = _txtInput.Text.Trim().Trim('"');
+        var inputPath = InputPath;
         var facilityName = _cmbFacility.SelectedItem?.ToString();
         if (inputPath.Length == 0 || facilityName == null) return;
 
-        if (!File.Exists(inputPath))
+        bool isFolder = Directory.Exists(inputPath);
+        if (!isFolder && !File.Exists(inputPath))
         {
             ClearPreview();
-            SetStatus("Input file not found", StatusBad);
-            MessageBox.Show(this, $"Input file not found: {inputPath}", "File Not Found",
+            SetStatus("Input file or folder not found", StatusBad);
+            MessageBox.Show(this, $"Input file or folder not found: {inputPath}", "Not Found",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
             return;
         }
@@ -367,10 +425,19 @@ public class ConvertTxtForm : ParratFormBase
 
         try
         {
-            var preview = _convertTxtService.ParseCases(inputPath, facilityName);
-            _preview = preview;
+            if (isFolder)
+            {
+                _folderPlan = _convertTxtService.PlanFolder(inputPath, facilityName);
+                _previews = _folderPlan.ToConvert.Select(f => f.Preview).ToList();
+            }
+            else
+            {
+                _folderPlan = null;
+                _previews = new[] { _convertTxtService.ParseCases(inputPath, facilityName) };
+            }
+
             _hasUnsavedEdits = false;
-            PopulateGrid(preview);
+            PopulateGrid();
             UpdateStatus();
         }
         catch (Exception ex)
@@ -390,41 +457,77 @@ public class ConvertTxtForm : ParratFormBase
     /// <summary>Sets the status line and the Convert button from the cases as they now stand.</summary>
     private void UpdateStatus()
     {
-        if (_preview == null) return;
+        if (_previews.Count == 0 && _folderPlan == null) return;
 
-        int total = _preview.Cases.Count;
-        int incomplete = _preview.Cases.Count(c => c.MissingFields.Count > 0);
-        int edited = _preview.Cases.Count(c => c.EditedFields.Count > 0);
+        string facility = _folderPlan?.FacilityName ?? _previews[0].FacilityName;
+        int total = AllCases.Count();
+        int incomplete = AllCases.Count(c => c.MissingFields.Count > 0);
+        int edited = AllCases.Count(c => c.EditedFields.Count > 0);
+        string found = _folderPlan == null
+            ? $"{Plural(total, "case")} found"
+            : $"{Plural(total, "case")} found in {Plural(_previews.Count, "file")}";
         string notes = (edited > 0 ? $" {edited} edited by hand." : "")
-            + (_facilityDetected ? $" {_preview.FacilityName} detected from the file name." : "");
+            + FolderNotes()
+            + (_facilityDetected
+                ? (_folderPlan == null ? $" {facility} detected from the file name." : $" {facility} detected.")
+                : "");
 
         _btnConvert.Enabled = total > 0;
-        if (total == 0)
-            SetStatus($"No cases found. Check that {_preview.FacilityName} is the right facility for this file.", StatusBad);
+        if (total == 0 && _folderPlan is { AlreadyConverted.Count: > 0 })
+            SetStatus($"Nothing to convert.{FolderNotes()}", _folderPlan.MissingMonths.Count > 0 ? StatusWarn : StatusGood);
+        else if (_folderPlan is { ToConvert.Count: 0, NoCases.Count: 0 })
+            SetStatus("No .txt files in this folder.", StatusBad);
+        else if (total == 0)
+            SetStatus($"No cases found. Check that {facility} is the right facility for this {(_folderPlan == null ? "file" : "folder")}.", StatusBad);
         else if (incomplete > 0)
-            SetStatus($"{Plural(total, "case")} found, {incomplete} with missing fields. Review before converting.{notes}", StatusWarn);
+            SetStatus($"{found}, {incomplete} with missing fields. Review before converting.{notes}", StatusWarn);
+        else if (_folderPlan is { MissingMonths.Count: > 0 })
+            SetStatus($"{found}.{notes}", StatusWarn);
         else
-            SetStatus($"Ready: {Plural(total, "case")} found.{notes}", StatusGood);
+            SetStatus($"Ready: {found}.{notes}", StatusGood);
+
+        // The whole line, for when it is too long for the window.
+        _statusTip.SetToolTip(_lblStatus, _lblStatus.Text);
     }
 
-    private void PopulateGrid(PathologyTextPreview preview)
+    /// <summary>What a folder load left out: reports already converted and files with no cases.</summary>
+    private string FolderNotes()
+    {
+        if (_folderPlan == null) return "";
+
+        int converted = _folderPlan.AlreadyConverted.Count;
+        int empty = _folderPlan.NoCases.Count;
+        var missing = _folderPlan.MissingMonths;
+        return (missing.Count > 0 ? $" No file for month {string.Join(", ", missing.Select(m => m.ToString("D2")))}." : "")
+            + (converted > 0 ? $" {Plural(converted, "file")} already converted, skipped." : "")
+            + (empty > 0 ? $" {Plural(empty, "file")} with no cases, skipped." : "");
+    }
+
+    private void PopulateGrid()
     {
         _gridCases.Rows.Clear();
+        _gridCases.Columns["Source"].Visible = _folderPlan != null;
         ClearPanes();
 
-        foreach (var c in preview.Cases)
+        foreach (var preview in _previews)
         {
-            int index = _gridCases.Rows.Add();
-            var row = _gridCases.Rows[index];
-            row.Tag = c;
-            row.Cells["CaseNum"].Value = c.CaseNumber;
-            row.Cells["TextLines"].Value = c.TextLines.Count;
-            RenderRow(row, c);
+            var source = Path.GetFileName(preview.InputPath);
+            foreach (var c in preview.Cases)
+            {
+                int index = _gridCases.Rows.Add();
+                var row = _gridCases.Rows[index];
+                row.Tag = new CaseRow(preview, c);
+                row.Cells["Source"].Value = source;
+                row.Cells["CaseNum"].Value = c.CaseNumber;
+                row.Cells["TextLines"].Value = c.TextLines.Count;
+                RenderRow(row, c);
+            }
         }
 
         if (_gridCases.Rows.Count > 0)
         {
-            _gridCases.CurrentCell = _gridCases.Rows[0].Cells[0];
+            // By name: the first column is hidden unless a folder is loaded.
+            _gridCases.CurrentCell = _gridCases.Rows[0].Cells["CaseNum"];
             ShowSelectedCase();
         }
     }
@@ -494,7 +597,7 @@ public class ConvertTxtForm : ParratFormBase
     private void OnCellEndEdit(object? sender, DataGridViewCellEventArgs e)
     {
         var row = _gridCases.Rows[e.RowIndex];
-        if (row.Tag is not PathologyTextCase c) return;
+        if (row.Tag is not CaseRow { Case: var c }) return;
         if (!EditableColumns.TryGetValue(_gridCases.Columns[e.ColumnIndex].Name, out var column)) return;
 
         var entered = EnteredText(row.Cells[e.ColumnIndex].Value);
@@ -521,13 +624,14 @@ public class ConvertTxtForm : ParratFormBase
     /// </summary>
     private bool ConfirmDiscardEdits()
     {
-        if (!_hasUnsavedEdits || _preview == null) return true;
+        if (!_hasUnsavedEdits || _previews.Count == 0) return true;
 
-        int edited = _preview.Cases.Count(c => c.EditedFields.Count > 0);
+        int edited = AllCases.Count(c => c.EditedFields.Count > 0);
         if (edited == 0) return true;
 
+        var source = _folderPlan != null ? "this folder" : Path.GetFileName(_previews[0].InputPath);
         var answer = MessageBox.Show(this,
-            $"{Plural(edited, "case")} edited by hand in {Path.GetFileName(_preview.InputPath)} "
+            $"{Plural(edited, "case")} edited by hand in {source} "
             + $"{(edited == 1 ? "has" : "have")} not been converted.\n\nDiscard the edits?",
             "Discard Edits", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
         return answer == DialogResult.Yes;
@@ -542,7 +646,11 @@ public class ConvertTxtForm : ParratFormBase
 
     protected override void Dispose(bool disposing)
     {
-        if (disposing) _editedFont?.Dispose();
+        if (disposing)
+        {
+            _editedFont?.Dispose();
+            _statusTip.Dispose();
+        }
         base.Dispose(disposing);
     }
 
@@ -551,7 +659,7 @@ public class ConvertTxtForm : ParratFormBase
         // SelectedRows, not CurrentRow: SelectionChanged is raised before the
         // grid moves its current row, so CurrentRow is still the previous case.
         var selected = _gridCases.SelectedRows.Count > 0 ? _gridCases.SelectedRows[0] : null;
-        if (_preview == null || selected?.Tag is not PathologyTextCase c)
+        if (selected?.Tag is not CaseRow { Preview: var preview, Case: var c })
         {
             ClearPanes();
             return;
@@ -559,6 +667,8 @@ public class ConvertTxtForm : ParratFormBase
 
         var missing = c.MissingFields;
         var details = new StringBuilder();
+        if (_folderPlan != null)
+            details.AppendLine($"Source: {Path.GetFileName(preview.InputPath)}");
         details.AppendLine($"Case Number: {c.CaseNumber}");
         details.AppendLine();
         details.AppendLine("Patient Information:");
@@ -578,30 +688,36 @@ public class ConvertTxtForm : ParratFormBase
                 details.AppendLine($"  Edited: {label} (parser found: {OrNothing(c.GetParsedValue(field))})");
         }
         details.AppendLine();
-        details.AppendLine($"Facility: {_preview.FacilityName}");
-        details.AppendLine($"  Facility Number: {_preview.FacilityNumber}");
-        details.Append($"  CLIA: {_preview.Clia}");
+        details.AppendLine($"Facility: {preview.FacilityName}");
+        details.AppendLine($"  Facility Number: {preview.FacilityNumber}");
+        details.Append($"  CLIA: {preview.Clia}");
 
         _txtDetails.Text = details.ToString();
         _txtOriginal.Text = string.Join(Environment.NewLine, c.TextLines);
-        _txtHl7.Text = string.Join(Environment.NewLine, _convertTxtService.BuildHl7Segments(_preview, c));
+        _txtHl7.Text = string.Join(Environment.NewLine, _convertTxtService.BuildHl7Segments(preview, c));
     }
 
     private void OnConvert()
     {
-        if (_preview == null || _preview.Cases.Count == 0)
+        if (!AllCases.Any())
         {
-            MessageBox.Show(this, "No file loaded. Please select a file first.", "No Data",
+            MessageBox.Show(this, "No cases loaded. Please select a file or folder first.", "No Data",
                 MessageBoxButtons.OK, MessageBoxIcon.Warning);
             return;
         }
 
-        var preview = _preview;
+        if (_folderPlan != null)
+        {
+            ConvertFolder(_folderPlan);
+            return;
+        }
+
+        var preview = _previews[0];
         using var sfd = new SaveFileDialog
         {
             Filter = "HL7 files (*.hl7)|*.hl7|All files (*.*)|*.*",
             Title = "Save HL7 Output File",
-            FileName = $"{Path.GetFileNameWithoutExtension(preview.InputPath)}_{preview.FacilityNumber}.hl7",
+            FileName = _convertTxtService.SuggestOutputFileName(preview),
             InitialDirectory = Path.GetDirectoryName(preview.InputPath) ?? ""
         };
 
@@ -644,9 +760,65 @@ public class ConvertTxtForm : ParratFormBase
         }
     }
 
+    /// <summary>
+    /// Writes one HL7 file per report in the folder, beside the reports, from
+    /// the cases on screen.
+    /// </summary>
+    private void ConvertFolder(PathologyTextFolderPlan plan)
+    {
+        var files = plan.ToConvert;
+        var names = string.Join("\n", files.Select(f => "  " + Path.GetFileName(f.OutputPath)));
+        var confirm = MessageBox.Show(this,
+            $"Write {Plural(files.Count, "HL7 file")} to {plan.FolderPath}?\n\n{names}",
+            "Convert Folder", MessageBoxButtons.OKCancel, MessageBoxIcon.Question);
+        if (confirm != DialogResult.OK) return;
+
+        int written = 0;
+        try
+        {
+            SetStatus("Converting...", StatusBusy);
+            Cursor = Cursors.WaitCursor;
+            _lblStatus.Refresh();
+
+            foreach (var file in files)
+            {
+                _convertTxtService.WriteHl7(file.Preview, file.OutputPath);
+                written++;
+
+                int edited = file.Preview.Cases.Count(c => c.EditedFields.Count > 0);
+                _logger.Log("INFO", $"Converted {file.Preview.Cases.Count} {plan.FacilityName} cases to HL7 ({edited} edited by hand): {file.OutputPath}", "CONVERT");
+            }
+
+            _hasUnsavedEdits = false;
+            int total = AllCases.Count();
+            SetStatus($"Conversion complete: {Plural(total, "case")} written to {Plural(written, "HL7 file")}", StatusGood);
+            Cursor = Cursors.Default;
+
+            var answer = MessageBox.Show(this,
+                $"Text conversion complete.\n\nFiles written: {written}\nCases processed: {total}\nOutput folder: {plan.FolderPath}\n\nOpen the output folder?",
+                "Conversion Complete", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
+
+            if (answer == DialogResult.Yes)
+                Process.Start("explorer.exe", $"\"{plan.FolderPath}\"");
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError("Text to HL7 folder conversion failed", "CONVERT", ex);
+            SetStatus($"Conversion failed after {Plural(written, "file")}", StatusBad);
+            MessageBox.Show(this,
+                $"Error during conversion: {ex.Message}\n\n{Plural(written, "file")} of {files.Count} written before the error.",
+                "Conversion Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+        finally
+        {
+            Cursor = Cursors.Default;
+        }
+    }
+
     private void ClearPreview()
     {
-        _preview = null;
+        _previews = Array.Empty<PathologyTextPreview>();
+        _folderPlan = null;
         _hasUnsavedEdits = false;
         _gridCases.Rows.Clear();
         ClearPanes();
