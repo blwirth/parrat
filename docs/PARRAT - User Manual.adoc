@@ -677,7 +677,19 @@ A value can be corrected in the preview instead of changing the parser for a rar
 * A value that cannot be used (a date that is not a date, more than one letter for sex, or one of the HL7 separator characters `| ^ ~ \ &`) is refused and the cell stays open. Press `Esc` to abandon the edit.
 * Edits apply to the converted file only; the input file is not changed. Choosing another file, changing the facility or closing the dialog before converting asks before the edits are discarded.
 
-If the results appear correct, select *Convert to HL7* and choose where to save the file. The file is written from the cases shown in the preview. The dialog stays open afterwards so another file can be converted.
+If the results appear correct, select *Convert to HL7* and choose where to save the file. The suggested name is the year, facility name, facility number and month, for example `2025_Parkland_7120090_04.hl7`, the same pattern used for HL7 files received directly. The year and month are read from the input file's name; if the name does not state exactly one of each, the month most of the specimens were collected in is used instead, so check the name before saving. The file is written from the cases shown in the preview. The dialog stays open afterwards so another file can be converted.
+
+==== Converting a folder
+
+To convert a facility's whole year at once, click *Browse folder...* (or paste the folder's path into the input box and press `Enter`). Every `.txt` file directly inside the folder is parsed with the selected facility's parser, and the cases of all of them are listed together, with a *Source* column naming the file each case came from. Subfolders are not searched.
+
+* The facility is detected from the file names, or failing that from the name of the folder or the folder above it (for example `Parkland\2025`).
+* A file that already has an HL7 file in the folder is left out, and the status line counts the files skipped. A file counts as converted when the folder holds its HL7 under the suggested name, under the name used by earlier versions (`<input name>_<facility number>.hl7`), or under the input's own name with an `.hl7` extension. To convert a file again, delete or move its HL7 file first.
+* A `.txt` file in which the parser finds no cases is skipped and counted in the status line.
+* When every file in the folder is for the same year, the status line names the months that have no file (for example `No file for month 03, 07`). For the current year, only months that have already ended are expected.
+* Cells are corrected in the same way as for a single file.
+
+*Convert to HL7* lists the files that will be written and, once confirmed, writes one HL7 file per input file into the same folder, each under its suggested name. If two files in the folder are for the same month, both keep their input names (`<input name>_<facility number>.hl7`) so that neither replaces the other.
 
 === Converting ePath .dat to HL7
 
