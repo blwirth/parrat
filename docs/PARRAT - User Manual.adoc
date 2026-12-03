@@ -691,6 +691,8 @@ To convert a facility's whole year at once, click *Browse folder...* (or paste t
 
 *Convert to HL7* lists the files that will be written and, once confirmed, writes one HL7 file per input file into the same folder, each under its suggested name. If two files in the folder are for the same month, both keep their input names (`<input name>_<facility number>.hl7`) so that neither replaces the other.
 
+To write the whole folder to a single HL7 file instead, tick *Combine into one file* before clicking *Convert to HL7*. This suits facilities with few cases per month. The save dialog then suggests a name whose month part lists the months covered as ranges, so a gap shows in the name: `2025_Frisbie_7120380_01-06,08-11.hl7` holds January to June and August to November. The combined file is the files that would have been written separately, one after another; case numbers in it start again at 1 for each month. When the folder is loaded again, a month that falls inside a combined file saved in that folder counts as already converted.
+
 === Converting ePath .dat to HL7
 
 This utility converts ePath flat-file (`.dat`) exports into HL7. To convert a file:
