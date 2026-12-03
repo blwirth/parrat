@@ -48,6 +48,31 @@ internal static class Program
     private static async Task Run(ConvertTxtForm form, string samples)
     {
         var clean = Path.Combine(samples, "parkland-synthetic.txt");
+
+        // Timing run: with a bench.txt holding a case count multiplier in the samples folder, loads a year folder
+        // of that size instead of taking shots.
+        var bench = Path.Combine(samples, "bench.txt");
+        if (File.Exists(bench))
+        {
+            var big = string.Concat(Enumerable.Repeat(File.ReadAllText(clean), int.Parse(File.ReadAllText(bench).Trim())));
+            var year = Path.Combine(samples, "bench", "Parkland", "2025");
+            Directory.CreateDirectory(year);
+            for (int month = 1; month <= 12; month++)
+                File.WriteAllText(Path.Combine(year, $"Parkland_2025_{month:D2}.txt"), big);
+
+            Log($"bench: folder written, loading");
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            form.LoadFile(year);
+            Application.DoEvents();
+            var rows = ((DataGridView)form.Controls.Find("gridCases", true)[0]).Rows.Count;
+            Log($"bench: {rows} rows loaded in {timer.ElapsedMilliseconds} ms");
+            timer.Restart();
+            var service = new ConvertTxtService();
+            var plan = service.PlanFolder(year, "Parkland");
+            service.WriteCombinedHl7(plan.ToConvert.Select(f => f.Preview), Path.Combine(samples, "bench.hl7"));
+            Log($"bench: parsed again and wrote one file in {timer.ElapsedMilliseconds} ms");
+            return;
+        }
         var changed = Path.Combine(samples, "parkland-layout-changed.txt");
         foreach (var old in Directory.GetFiles(samples, "*.hl7")) File.Delete(old);
 
@@ -163,6 +188,26 @@ internal static class Program
         PostMessage(dialog, WM_COMMAND, IDNO, 0);
         await WaitForNoDialog(form);
         Log($"folder outputs={string.Join(",", Directory.GetFiles(folder, "*.hl7").Select(Path.GetFileName))}");
+
+        // Combined: the same folder with nothing converted yet and a month absent, written as one file.
+        foreach (var old in Directory.GetFiles(folder, "*.hl7")) File.Delete(old);
+        File.Copy(clean, Path.Combine(folder, "Parkland_2025_05.txt"));
+        form.LoadFile(folder);
+        ((CheckBox)form.Controls.Find("chkCombine", true)[0]).Checked = true;
+        await Task.Delay(600);
+        form.BeginInvoke(() => btnConvert.PerformClick());
+        dialog = await WaitForDialog(form);
+        await Task.Delay(1500);
+        Shot(form, "combine-save", dialog);
+        PostMessage(dialog, WM_COMMAND, IDOK, 0);
+        var combineSave = dialog;
+        for (int i = 0; i < 100 && (dialog = FindDialog(form)) == combineSave || dialog == IntPtr.Zero; i++)
+            await Task.Delay(100);
+        await Task.Delay(600);
+        Shot(form, "combine-complete", dialog);
+        PostMessage(dialog, WM_COMMAND, IDNO, 0);
+        await WaitForNoDialog(form);
+        Log($"combined outputs={string.Join(",", Directory.GetFiles(folder, "*.hl7").Select(Path.GetFileName))}");
 
         // The same folder again: everything in it now has an HL7.
         form.LoadFile(folder);

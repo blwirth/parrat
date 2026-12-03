@@ -75,7 +75,9 @@ const FLOW = {
     { id: 'folder-ready', name: 'Folder loaded', at: [0, 6] },
     { id: 'folder-confirm', name: 'Files to write', at: [0, 7] },
     { id: 'folder-complete', name: 'Folder converted', at: [0, 8] },
-    { id: 'folder-done', name: 'Nothing left to convert', at: [0, 9] }
+    { id: 'folder-done', name: 'Nothing left to convert', at: [0, 9] },
+    { id: 'combine-save', name: 'Save combined file', at: [1, 7] },
+    { id: 'combine-complete', name: 'Folder combined', at: [1, 8] }
   ],
   edges: [
     { from: 'opened', to: 'not-found', label: 'Path typed wrong' },
@@ -90,7 +92,9 @@ const FLOW = {
     { from: 'save', to: 'complete', label: 'Save' },
     { from: 'folder-ready', to: 'folder-confirm', label: 'Convert to HL7' },
     { from: 'folder-confirm', to: 'folder-complete', label: 'OK' },
-    { from: 'folder-complete', to: 'folder-done', label: 'Same folder again' }
+    { from: 'folder-complete', to: 'folder-done', label: 'Same folder again' },
+    { from: 'folder-ready', to: 'combine-save', label: 'Combine ticked' },
+    { from: 'combine-save', to: 'combine-complete', label: 'Save' }
   ]
 };
 // This flow is a Windows desktop dialog captured at 100% scaling: one view (light, desktop), one pixel per pixel.
