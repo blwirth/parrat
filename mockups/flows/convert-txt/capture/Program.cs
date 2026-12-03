@@ -49,8 +49,16 @@ internal static class Program
     {
         var clean = Path.Combine(samples, "parkland-synthetic.txt");
         var changed = Path.Combine(samples, "parkland-layout-changed.txt");
-        var output = Path.Combine(samples, "parkland-synthetic_7120090.hl7");
-        File.Delete(output);
+        foreach (var old in Directory.GetFiles(samples, "*.hl7")) File.Delete(old);
+
+        // A facility's year folder: two months to convert (one with a changed layout) and one already converted.
+        var folder = Path.Combine(samples, "Parkland", "2025");
+        if (Directory.Exists(folder)) Directory.Delete(folder, true);
+        Directory.CreateDirectory(folder);
+        File.Copy(clean, Path.Combine(folder, "Parkland_2025_01.txt"));
+        File.Copy(clean, Path.Combine(folder, "Parkland_2025_02.txt"));
+        File.Copy(changed, Path.Combine(folder, "Parkland_2025_03.txt"));
+        File.WriteAllText(Path.Combine(folder, "2025_Parkland_7120090_01.hl7"), "");
 
         var txtInput = (TextBox)form.Controls.Find("txtInput", true)[0];
         var cmbFacility = (ComboBox)form.Controls.Find("cmbFacility", true)[0];
@@ -81,7 +89,7 @@ internal static class Program
         Shot(form, "no-cases");
 
         form.LoadFile(changed);
-        grid.CurrentCell = grid.Rows[1].Cells[0];
+        grid.CurrentCell = grid.Rows[1].Cells["CaseNum"];
         await Task.Delay(600);
         Shot(form, "missing");
 
@@ -134,7 +142,32 @@ internal static class Program
         Shot(form, "complete", dialog);
         PostMessage(dialog, WM_COMMAND, IDNO, 0);
         await WaitForNoDialog(form);
-        Log($"output exists={File.Exists(output)}");
+        Log($"outputs={string.Join(",", Directory.GetFiles(samples, "*.hl7").Select(Path.GetFileName))}");
+
+        // A folder: every report that has no HL7 yet, each case labelled with its source.
+        form.LoadFile(folder);
+        await Task.Delay(600);
+        Shot(form, "folder-ready");
+
+        form.BeginInvoke(() => btnConvert.PerformClick());
+        dialog = await WaitForDialog(form);
+        await Task.Delay(600);
+        Shot(form, "folder-confirm", dialog);
+        PostMessage(dialog, WM_COMMAND, IDOK, 0);
+
+        var confirmDialog = dialog;
+        for (int i = 0; i < 100 && (dialog = FindDialog(form)) == confirmDialog || dialog == IntPtr.Zero; i++)
+            await Task.Delay(100);
+        await Task.Delay(600);
+        Shot(form, "folder-complete", dialog);
+        PostMessage(dialog, WM_COMMAND, IDNO, 0);
+        await WaitForNoDialog(form);
+        Log($"folder outputs={string.Join(",", Directory.GetFiles(folder, "*.hl7").Select(Path.GetFileName))}");
+
+        // The same folder again: everything in it now has an HL7.
+        form.LoadFile(folder);
+        await Task.Delay(600);
+        Shot(form, "folder-done");
     }
 
     /// <summary>

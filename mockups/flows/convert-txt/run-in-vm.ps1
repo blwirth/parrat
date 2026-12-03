@@ -5,6 +5,8 @@ $root = 'C:\parrat-flow'
 $status = 'C:\Windows\Temp\parrat-flow-status.txt'
 Remove-Item $status -ErrorAction SilentlyContinue
 try {
+    # A capture left over from a failed run holds the folder open.
+    Get-Process Capture -ErrorAction SilentlyContinue | Stop-Process -Force
     Remove-Item $root -Recurse -Force -ErrorAction SilentlyContinue
     New-Item -ItemType Directory $root | Out-Null
     & curl.exe -s -f -o "$root\bundle.zip" $Url
