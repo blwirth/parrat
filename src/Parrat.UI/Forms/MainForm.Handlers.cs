@@ -684,79 +684,18 @@ public partial class MainForm
         }
     }
 
-    /// <summary>Convert TXT — opens converter form for pathology text to HL7.</summary>
+    /// <summary>Convert TXT — opens the pathology text to HL7 converter with its case preview.</summary>
     private void OnConvertTxt()
     {
         try
         {
-            // The ConvertTxt form is a self-contained form; the PS version builds
-            // the entire UI inline. We open a simple file dialog approach here.
-            using var ofd = new OpenFileDialog
-            {
-                Filter = "Text files (*.txt)|*.txt|All files (*.*)|*.*",
-                Title = "Select Input Pathology Text File"
-            };
-
-            if (ofd.ShowDialog(this) != DialogResult.OK) return;
-
-            var inputPath = ofd.FileName;
-
-            // Ask for facility
-            using var facilityForm = new ParratFormBase
-            {
-                Text = "Select Facility",
-                Width = 300,
-                Height = 150,
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false
-            };
-
-            var cmbFacility = new ComboBox
-            {
-                Location = new System.Drawing.Point(10, 30),
-                Width = 260,
-                DropDownStyle = ComboBoxStyle.DropDownList
-            };
-            cmbFacility.Items.AddRange(new object[] { "Parkland", "Portsmouth", "Frisbie", "SJH" });
-            cmbFacility.SelectedIndex = 0;
-
-            facilityForm.Controls.Add(new Label { Text = "Facility:", Location = new System.Drawing.Point(10, 10), AutoSize = true });
-            facilityForm.Controls.Add(cmbFacility);
-
-            var btnConvertOk = new Button { Text = "Convert", Location = new System.Drawing.Point(100, 70), DialogResult = DialogResult.OK };
-            var btnConvertCancel = new Button { Text = "Cancel", Location = new System.Drawing.Point(190, 70), DialogResult = DialogResult.Cancel };
-            facilityForm.Controls.AddRange(new Control[] { btnConvertOk, btnConvertCancel });
-            facilityForm.AcceptButton = btnConvertOk;
-            facilityForm.CancelButton = btnConvertCancel;
-
-            if (facilityForm.ShowDialog(this) != DialogResult.OK) return;
-
-            var facilityName = cmbFacility.SelectedItem?.ToString() ?? "Parkland";
-
-            using var sfd = new SaveFileDialog
-            {
-                Filter = "HL7 files (*.hl7)|*.hl7|All files (*.*)|*.*",
-                Title = "Save HL7 Output File",
-                FileName = Path.GetFileNameWithoutExtension(inputPath) + ".hl7"
-            };
-
-            if (sfd.ShowDialog(this) != DialogResult.OK) return;
-
-            SetStatusText("Converting...");
-            Refresh();
-
-            var result = _convertTxtService.ConvertPathologyTextToHl7(inputPath, sfd.FileName, facilityName);
-
-            SetStatusText("Conversion complete");
-            MessageBox.Show($"Conversion complete.\n\nOutput file: {sfd.FileName}",
-                "Conversion Complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            using var form = new ConvertTxtForm(_convertTxtService, _logger);
+            form.ShowDialog(this);
         }
         catch (Exception ex)
         {
-            _logger.LogError("Text converter failed", "CONVERT", ex);
-            MessageBox.Show($"Error during conversion: {ex.Message}", "Error",
+            _logger.LogError("Text converter failed to open", "CONVERT", ex);
+            MessageBox.Show($"Error opening text converter: {ex.Message}", "Error",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
