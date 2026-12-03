@@ -593,6 +593,76 @@ Diagnosis text
     }
 
     [Fact]
+    public void SuggestCombinedFileName_ShowsTheMonthsCoveredAsRanges()
+    {
+        var months = new[] { 1, 2, 3, 4, 5, 6, 8, 9, 10, 11 };
+        var folder = MakeFolder(months.Select(m => $"Parkland_2025_{m:D2}.txt").ToArray());
+
+        var plan = _service.PlanFolder(folder, "Parkland");
+
+        Assert.Equal("2025_Parkland_7120090_01-06,08-11.hl7", _service.SuggestCombinedFileName(plan));
+    }
+
+    [Theory]
+    [InlineData(new[] { 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12 }, "01-12")]
+    [InlineData(new[] { 3 }, "03")]
+    [InlineData(new[] { 1, 3, 5, 6 }, "01,03,05-06")]
+    public void SuggestCombinedFileName_FormatsRanges(int[] months, string expected)
+    {
+        var folder = MakeFolder(months.Select(m => $"Parkland_2025_{m:D2}.txt").ToArray());
+
+        var name = _service.SuggestCombinedFileName(_service.PlanFolder(folder, "Parkland"));
+
+        Assert.Equal($"2025_Parkland_7120090_{expected}.hl7", name);
+    }
+
+    [Fact]
+    public void SuggestCombinedFileName_HasNoMonthsWhenReportsSpanTwoYears()
+    {
+        var folder = MakeFolder("Parkland_2024_12.txt", "Parkland_2025_01.txt");
+
+        var name = _service.SuggestCombinedFileName(_service.PlanFolder(folder, "Parkland"));
+
+        Assert.Equal("Parkland_7120090_combined.hl7", name);
+    }
+
+    [Fact]
+    public void WriteCombinedHl7_IsTheSeparateFilesOneAfterAnother()
+    {
+        var folder = MakeFolder("Parkland_2025_01.txt", "Parkland_2025_02.txt");
+        var plan = _service.PlanFolder(folder, "Parkland");
+        var combined = Path.Combine(_tempDir, "combined.hl7");
+
+        _service.WriteCombinedHl7(plan.ToConvert.Select(f => f.Preview), combined);
+
+        var separate = new List<string>();
+        foreach (var file in plan.ToConvert)
+        {
+            _service.WriteHl7(file.Preview, file.OutputPath);
+            separate.AddRange(File.ReadAllLines(file.OutputPath));
+        }
+        Assert.Equal(separate, File.ReadAllLines(combined));
+        Assert.Equal(4, separate.Count(l => l.StartsWith("MSH|")));
+    }
+
+    [Fact]
+    public void PlanFolder_LeavesOutMonthsInsideACombinedFile()
+    {
+        var folder = MakeFolder("Parkland_2025_01.txt", "Parkland_2025_05.txt", "Parkland_2025_07.txt", "Parkland_2025_09.txt");
+        File.WriteAllText(Path.Combine(folder, "2025_Parkland_7120090_01-06,09.hl7"), "");
+        // Another facility's and another year's files do not count.
+        File.WriteAllText(Path.Combine(folder, "2025_Frisbie_7120380_01-12.hl7"), "");
+        File.WriteAllText(Path.Combine(folder, "2024_Parkland_7120090_01-12.hl7"), "");
+
+        var plan = _service.PlanFolder(folder, "Parkland");
+
+        Assert.Equal(
+            new[] { "Parkland_2025_01.txt", "Parkland_2025_05.txt", "Parkland_2025_09.txt" },
+            plan.AlreadyConverted.Select(f => Path.GetFileName(f.Preview.InputPath)));
+        Assert.Equal("Parkland_2025_07.txt", Path.GetFileName(Assert.Single(plan.ToConvert).Preview.InputPath));
+    }
+
+    [Fact]
     public void PlanFolder_KeepsInputNamesWhenTwoReportsShareAMonth()
     {
         var folder = MakeFolder("Parkland_2025_01.txt", "Parkland_2025_01_part2.txt");

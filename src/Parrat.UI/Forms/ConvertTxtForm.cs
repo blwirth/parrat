@@ -44,6 +44,7 @@ public class ConvertTxtForm : ParratFormBase
     private Button _btnBrowseFolder = null!;
     private ComboBox _cmbFacility = null!;
     private Button _btnConvert = null!;
+    private CheckBox _chkCombine = null!;
     private Label _lblStatus = null!;
     private DataGridView _gridCases = null!;
     private TextBox _txtDetails = null!;
@@ -216,11 +217,21 @@ public class ConvertTxtForm : ParratFormBase
                 LoadAndPreview();
         };
 
+        // For a folder only: all its reports into one file, not one each.
+        _chkCombine = new CheckBox
+        {
+            Name = "chkCombine",
+            Text = "Co&mbine into one file",
+            Location = new Point(235, 71),
+            AutoSize = true,
+            Enabled = false
+        };
+
         _btnConvert = new Button
         {
             Name = "btnConvert",
             Text = "&Convert to HL7",
-            Location = new Point(235, 66),
+            Location = new Point(400, 66),
             Size = new Size(150, 30),
             Enabled = false
         };
@@ -230,8 +241,8 @@ public class ConvertTxtForm : ParratFormBase
         {
             Name = "lblStatus",
             Text = "Select an input file or folder to begin",
-            Location = new Point(398, 73),
-            Size = new Size(clientWidth - 408, 20),
+            Location = new Point(563, 73),
+            Size = new Size(clientWidth - 573, 20),
             Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
             AutoEllipsis = true,
             AccessibleName = "Status",
@@ -240,7 +251,7 @@ public class ConvertTxtForm : ParratFormBase
 
         topPanel.Controls.AddRange(new Control[]
         {
-            lblInput, _txtInput, _btnBrowse, _btnBrowseFolder, lblFacility, _cmbFacility, _btnConvert, _lblStatus
+            lblInput, _txtInput, _btnBrowse, _btnBrowseFolder, lblFacility, _cmbFacility, _chkCombine, _btnConvert, _lblStatus
         });
 
         // ── Left: parsed cases ──
@@ -254,7 +265,8 @@ public class ConvertTxtForm : ParratFormBase
             RowHeadersVisible = false,
             SelectionMode = DataGridViewSelectionMode.FullRowSelect,
             MultiSelect = false,
-            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.AllCells,
+            // Sized once after each load (SizeColumnsToContent), not continuously.
+            AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None,
             ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
             BackgroundColor = SystemColors.Window,
             AccessibleName = "Parsed cases"
@@ -473,6 +485,7 @@ public class ConvertTxtForm : ParratFormBase
                 : "");
 
         _btnConvert.Enabled = total > 0;
+        _chkCombine.Enabled = _folderPlan != null && total > 0;
         if (total == 0 && _folderPlan is { AlreadyConverted.Count: > 0 })
             SetStatus($"Nothing to convert.{FolderNotes()}", _folderPlan.MissingMonths.Count > 0 ? StatusWarn : StatusGood);
         else if (_folderPlan is { ToConvert.Count: 0, NoCases.Count: 0 })
@@ -509,26 +522,56 @@ public class ConvertTxtForm : ParratFormBase
         _gridCases.Columns["Source"].Visible = _folderPlan != null;
         ClearPanes();
 
+        // Rows are built detached and added in one go, with column sizing
+        // off until they are all in. Sizing to content after every added row
+        // re-measures the whole grid each time, which takes minutes for a
+        // folder of several thousand cases.
+        int sourceIndex = _gridCases.Columns["Source"].Index;
+        int caseNumIndex = _gridCases.Columns["CaseNum"].Index;
+        int textLinesIndex = _gridCases.Columns["TextLines"].Index;
+
+        var rows = new List<DataGridViewRow>();
         foreach (var preview in _previews)
         {
             var source = Path.GetFileName(preview.InputPath);
             foreach (var c in preview.Cases)
             {
-                int index = _gridCases.Rows.Add();
-                var row = _gridCases.Rows[index];
+                var row = new DataGridViewRow();
+                row.CreateCells(_gridCases);
                 row.Tag = new CaseRow(preview, c);
-                row.Cells["Source"].Value = source;
-                row.Cells["CaseNum"].Value = c.CaseNumber;
-                row.Cells["TextLines"].Value = c.TextLines.Count;
+                row.Cells[sourceIndex].Value = source;
+                row.Cells[caseNumIndex].Value = c.CaseNumber;
+                row.Cells[textLinesIndex].Value = c.TextLines.Count;
                 RenderRow(row, c);
+                rows.Add(row);
             }
         }
+
+        _gridCases.Rows.AddRange(rows.ToArray());
+        SizeColumnsToContent();
 
         if (_gridCases.Rows.Count > 0)
         {
             // By name: the first column is hidden unless a folder is loaded.
             _gridCases.CurrentCell = _gridCases.Rows[0].Cells["CaseNum"];
             ShowSelectedCase();
+        }
+    }
+
+    /// <summary>
+    /// Sizes every column but the last, which fills the remaining width, to
+    /// its content, once. Large grids are measured on their visible rows only.
+    /// </summary>
+    private void SizeColumnsToContent()
+    {
+        var mode = _gridCases.Rows.Count > 2000
+            ? DataGridViewAutoSizeColumnMode.DisplayedCells
+            : DataGridViewAutoSizeColumnMode.AllCells;
+
+        foreach (DataGridViewColumn column in _gridCases.Columns)
+        {
+            if (column.Visible && column.AutoSizeMode != DataGridViewAutoSizeColumnMode.Fill)
+                _gridCases.AutoResizeColumn(column.Index, mode);
         }
     }
 
@@ -540,7 +583,8 @@ public class ConvertTxtForm : ParratFormBase
     {
         foreach (var (column, (field, _)) in EditableColumns)
         {
-            var cell = row.Cells[column];
+            // By index: a row that is not in the grid yet has no column names.
+            var cell = row.Cells[_gridCases.Columns[column].Index];
             var value = c.GetField(field);
 
             // A name counts as missing when either half is, so the cell is
@@ -552,7 +596,10 @@ public class ConvertTxtForm : ParratFormBase
 
             cell.Value = string.IsNullOrWhiteSpace(value) ? MissingText : value;
             cell.ErrorText = "";
-            cell.Style = new DataGridViewCellStyle();
+            // Only marked cells get a style of their own; thousands of
+            // unmarked ones share the grid's.
+            if (cell.HasStyle || missing || edited)
+                cell.Style = new DataGridViewCellStyle();
 
             if (missing)
             {
@@ -608,6 +655,8 @@ public class ConvertTxtForm : ParratFormBase
         }
 
         RenderRow(row, c);
+        // A longer value may need a wider column.
+        _gridCases.AutoResizeColumn(e.ColumnIndex, DataGridViewAutoSizeColumnMode.DisplayedCells);
         UpdateStatus();
         ShowSelectedCase();
     }
@@ -706,19 +755,23 @@ public class ConvertTxtForm : ParratFormBase
             return;
         }
 
-        if (_folderPlan != null)
+        if (_folderPlan != null && !_chkCombine.Checked)
         {
             ConvertFolder(_folderPlan);
             return;
         }
 
-        var preview = _previews[0];
+        // One output file: a single report, or a folder's reports combined.
+        var previews = _previews;
+        string facility = previews[0].FacilityName;
         using var sfd = new SaveFileDialog
         {
             Filter = "HL7 files (*.hl7)|*.hl7|All files (*.*)|*.*",
             Title = "Save HL7 Output File",
-            FileName = _convertTxtService.SuggestOutputFileName(preview),
-            InitialDirectory = Path.GetDirectoryName(preview.InputPath) ?? ""
+            FileName = _folderPlan != null
+                ? _convertTxtService.SuggestCombinedFileName(_folderPlan)
+                : _convertTxtService.SuggestOutputFileName(previews[0]),
+            InitialDirectory = _folderPlan?.FolderPath ?? Path.GetDirectoryName(previews[0].InputPath) ?? ""
         };
 
         if (sfd.ShowDialog(this) != DialogResult.OK) return;
@@ -731,17 +784,18 @@ public class ConvertTxtForm : ParratFormBase
 
             // Written from the cases on screen, not from a second parse, so
             // the file holds exactly what was reviewed.
-            _convertTxtService.WriteHl7(preview, sfd.FileName);
+            _convertTxtService.WriteCombinedHl7(previews, sfd.FileName);
             _hasUnsavedEdits = false;
 
-            int total = preview.Cases.Count;
-            int edited = preview.Cases.Count(c => c.EditedFields.Count > 0);
-            _logger.Log("INFO", $"Converted {total} {preview.FacilityName} cases to HL7 ({edited} edited by hand): {sfd.FileName}", "CONVERT");
-            SetStatus($"Conversion complete: {Plural(total, "case")} written to HL7", StatusGood);
+            int total = previews.Sum(p => p.Cases.Count);
+            int edited = previews.Sum(p => p.Cases.Count(c => c.EditedFields.Count > 0));
+            string from = previews.Count > 1 ? $" from {previews.Count} files" : "";
+            _logger.Log("INFO", $"Converted {total} {facility} cases{from} to HL7 ({edited} edited by hand): {sfd.FileName}", "CONVERT");
+            SetStatus($"Conversion complete: {Plural(total, "case")}{from} written to HL7", StatusGood);
             Cursor = Cursors.Default;
 
             var answer = MessageBox.Show(this,
-                $"Text conversion complete.\n\nCases processed: {total}\nOutput file: {sfd.FileName}\n\nOpen the output file location?",
+                $"Text conversion complete.\n\nCases processed: {total}{(previews.Count > 1 ? $"\nFiles combined: {previews.Count}" : "")}\nOutput file: {sfd.FileName}\n\nOpen the output file location?",
                 "Conversion Complete", MessageBoxButtons.YesNo, MessageBoxIcon.Information);
 
             if (answer == DialogResult.Yes)
@@ -823,6 +877,7 @@ public class ConvertTxtForm : ParratFormBase
         _gridCases.Rows.Clear();
         ClearPanes();
         _btnConvert.Enabled = false;
+        _chkCombine.Enabled = false;
     }
 
     private void ClearPanes()

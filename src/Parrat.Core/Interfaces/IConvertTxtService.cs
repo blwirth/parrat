@@ -38,6 +38,16 @@ public interface IConvertTxtService
     /// </summary>
     PathologyTextFolderPlan PlanFolder(string folderPath, string facilityName);
 
+    /// <summary>
+    /// The name to offer when a folder's reports are written to one HL7 file.
+    /// The month part lists the months covered as ranges, so gaps show:
+    /// "2025_Frisbie_7120380_01-06,08-11.hl7".
+    /// </summary>
+    string SuggestCombinedFileName(PathologyTextFolderPlan plan);
+
+    /// <summary>Writes the cases of several parsed reports, in order, to one HL7 file.</summary>
+    void WriteCombinedHl7(IEnumerable<PathologyTextPreview> previews, string outputPath);
+
     /// <summary>Parses a pathology text report with the named facility's parser.</summary>
     PathologyTextPreview ParseCases(string inputPath, string facilityName);
 

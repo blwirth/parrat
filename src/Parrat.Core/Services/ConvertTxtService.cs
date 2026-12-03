@@ -87,6 +87,65 @@ public class ConvertTxtService : IConvertTxtService
         return matches.Count == 1 ? matches[0] : null;
     }
 
+    public string SuggestCombinedFileName(PathologyTextFolderPlan plan)
+    {
+        var reports = plan.ToConvert.Select(f => f.Preview).ToList();
+        var facilityNumber = reports.FirstOrDefault()?.FacilityNumber
+            ?? (FacilityConfigs.TryGetValue(plan.FacilityName, out var config) ? config.FacilityNum : "");
+
+        var periods = reports.Select(PeriodOf).ToList();
+        var years = periods.Where(p => p != null).Select(p => p!.Value.Year).Distinct().ToList();
+        if (periods.Count == 0 || periods.Any(p => p == null) || years.Count != 1)
+            return $"{plan.FacilityName}_{facilityNumber}_combined.hl7";
+
+        var months = FormatMonthRanges(periods.Select(p => p!.Value.Month));
+        return $"{years[0]:D4}_{plan.FacilityName}_{facilityNumber}_{months}.hl7";
+    }
+
+    /// <summary>Months as ranges: 1 to 6 and 8 to 11 become "01-06,08-11".</summary>
+    private static string FormatMonthRanges(IEnumerable<int> months)
+    {
+        var sorted = months.Distinct().OrderBy(m => m).ToList();
+        var ranges = new List<string>();
+        for (int i = 0; i < sorted.Count; i++)
+        {
+            int start = sorted[i];
+            while (i + 1 < sorted.Count && sorted[i + 1] == sorted[i] + 1) i++;
+            ranges.Add(sorted[i] == start ? $"{start:D2}" : $"{start:D2}-{sorted[i]:D2}");
+        }
+        return string.Join(",", ranges);
+    }
+
+    /// <summary>
+    /// The HL7 files in a folder that are named for a facility and year, each
+    /// with the months its name says it covers: one month, or the ranges of
+    /// a combined file.
+    /// </summary>
+    private static List<(string Path, int Year, HashSet<int> Months)> FindPeriodOutputs(
+        string folderPath, string facilityName, string facilityNumber)
+    {
+        var pattern = new Regex(
+            $@"^(\d{{4}})_{Regex.Escape(facilityName)}_{Regex.Escape(facilityNumber)}_(\d{{2}}(?:-\d{{2}})?(?:,\d{{2}}(?:-\d{{2}})?)*)\.hl7$",
+            RegexOptions.IgnoreCase);
+
+        var outputs = new List<(string, int, HashSet<int>)>();
+        foreach (var file in Directory.EnumerateFiles(folderPath))
+        {
+            var match = pattern.Match(Path.GetFileName(file));
+            if (!match.Success) continue;
+
+            var months = new HashSet<int>();
+            foreach (var range in match.Groups[2].Value.Split(','))
+            {
+                var ends = range.Split('-').Select(int.Parse).ToArray();
+                for (int month = ends[0]; month <= ends[^1]; month++)
+                    months.Add(month);
+            }
+            outputs.Add((file, int.Parse(match.Groups[1].Value), months));
+        }
+        return outputs;
+    }
+
     private static IEnumerable<string> TextFilesIn(string folderPath) =>
         Directory.EnumerateFiles(folderPath)
             .Where(f => Path.GetExtension(f).Equals(".txt", StringComparison.OrdinalIgnoreCase))
@@ -138,6 +197,10 @@ public class ConvertTxtService : IConvertTxtService
             .SelectMany(g => g)
             .ToHashSet();
 
+        var periodOutputs = parsed.Count == 0
+            ? new List<(string Path, int Year, HashSet<int> Months)>()
+            : FindPeriodOutputs(folderPath, facilityName, parsed[0].FacilityNumber);
+
         var toConvert = new List<PathologyTextFolderFile>();
         var alreadyConverted = new List<PathologyTextFolderFile>();
         foreach (var preview in parsed)
@@ -151,6 +214,15 @@ public class ConvertTxtService : IConvertTxtService
             var existing = new[] { outputName, ownName, $"{inputName}.hl7" }
                 .Select(name => Path.Combine(folderPath, name))
                 .FirstOrDefault(File.Exists);
+
+            // Or its month is inside a combined file written from this folder.
+            if (existing == null && PeriodOf(preview) is var (year, month))
+            {
+                existing = periodOutputs
+                    .Where(o => o.Year == year && o.Months.Contains(month))
+                    .Select(o => o.Path)
+                    .FirstOrDefault();
+            }
 
             if (existing != null)
                 alreadyConverted.Add(new PathologyTextFolderFile { Preview = preview, OutputPath = existing });
@@ -431,13 +503,18 @@ public class ConvertTxtService : IConvertTxtService
         return segments;
     }
 
-    public void WriteHl7(PathologyTextPreview preview, string outputPath)
+    public void WriteHl7(PathologyTextPreview preview, string outputPath) =>
+        WriteCombinedHl7(new[] { preview }, outputPath);
+
+    public void WriteCombinedHl7(IEnumerable<PathologyTextPreview> previews, string outputPath)
     {
         var outputDir = Path.GetDirectoryName(outputPath);
         if (!string.IsNullOrEmpty(outputDir) && !Directory.Exists(outputDir))
             Directory.CreateDirectory(outputDir);
 
-        File.WriteAllLines(outputPath, BuildAllSegments(preview), Encoding.UTF8);
+        // Each report's messages are exactly those it would get in a file of
+        // its own, one report after another.
+        File.WriteAllLines(outputPath, previews.SelectMany(BuildAllSegments), Encoding.UTF8);
     }
 
     private List<string> BuildAllSegments(PathologyTextPreview preview)
