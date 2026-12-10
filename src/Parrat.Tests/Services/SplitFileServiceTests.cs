@@ -149,6 +149,18 @@ public class SplitFileServiceTests : IDisposable
         Assert.Equal(2, (int)result["TotalMessages"]);
     }
 
+    [Fact]
+    public void GetHl7FileSplitInfo_MessagesRunningOnFromThePreviousSegment_CountsEach()
+    {
+        var filePath = Path.Combine(_tempDir, "run-on.hl7");
+        File.WriteAllText(filePath, Hl7RunOnSample.Build(3));
+
+        var result = _service.GetHl7FileSplitInfo(filePath);
+
+        Assert.True((bool)result["Success"]);
+        Assert.Equal(3, (int)result["TotalMessages"]);
+    }
+
     #endregion
 
     #region SplitXmlFile

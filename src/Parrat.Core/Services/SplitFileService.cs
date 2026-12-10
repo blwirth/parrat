@@ -1,4 +1,5 @@
 using System.Xml;
+using Parrat.Core.Helpers;
 using Parrat.Core.Interfaces;
 
 namespace Parrat.Core.Services;
@@ -165,7 +166,7 @@ public class SplitFileService : ISplitFileService
             var messageData = new List<Dictionary<string, object>>();
             var currentMessageLines = new List<string>();
 
-            foreach (var line in content.Split('\n'))
+            foreach (var line in Hl7HeaderSplitter.SplitLines(content.Split('\n')))
             {
                 string trimmedLine = line.Trim();
                 if (string.IsNullOrEmpty(trimmedLine)) continue;

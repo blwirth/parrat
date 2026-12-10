@@ -311,7 +311,7 @@ public class ConcatenateService : IConcatenateService
         try
         {
             var content = File.ReadAllText(filePath, Encoding.ASCII);
-            var messageCount = Regex.Matches(content, @"(?m)^MSH\|").Count;
+            var messageCount = Hl7HeaderSplitter.CountMessages(content);
             var fileSize = new FileInfo(filePath).Length;
 
             return new Dictionary<string, object>

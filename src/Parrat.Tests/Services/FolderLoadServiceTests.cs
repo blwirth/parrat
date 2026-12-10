@@ -1,3 +1,4 @@
+using Parrat.Tests.Helpers;
 using System.Xml;
 using Parrat.Core.Models;
 using Parrat.Core.Services;
@@ -422,6 +423,16 @@ public class FolderLoadServiceTests : IDisposable
 
         Assert.Equal(3, _service.CountRecords(DetectedFileFormat.Hl7, new[] { path }));
         Assert.Equal(3, _service.LoadHl7Files(new[] { path }).Records.Count);
+    }
+
+    [Fact]
+    public void CountRecords_Hl7_MessagesRunningOnFromThePreviousSegment_MatchesLoading()
+    {
+        var path = Path.Combine(_folder, "run-on.hl7");
+        File.WriteAllText(path, Hl7RunOnSample.Build(6));
+
+        Assert.Equal(6, _service.CountRecords(DetectedFileFormat.Hl7, new[] { path }));
+        Assert.Equal(6, _service.LoadHl7Files(new[] { path }).Records.Count);
     }
 
     [Fact]

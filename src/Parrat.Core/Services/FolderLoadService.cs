@@ -1,5 +1,6 @@
 using System.Text;
 using System.Xml;
+using Parrat.Core.Helpers;
 using Parrat.Core.Interfaces;
 using Parrat.Core.Models;
 
@@ -132,7 +133,7 @@ public class FolderLoadService : IFolderLoadService
     {
         int count = 0;
 
-        foreach (var line in ReadLines(path, Encoding.ASCII))
+        foreach (var line in Hl7HeaderSplitter.SplitLines(ReadLines(path, Encoding.ASCII)))
         {
             // Trimmed, matching how the parser decides a line starts a message.
             if (line.AsSpan().Trim().StartsWith("MSH|".AsSpan(), StringComparison.Ordinal))

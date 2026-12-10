@@ -1,3 +1,4 @@
+using Parrat.Tests.Helpers;
 using System.Text;
 using Parrat.Core.Models;
 using Parrat.Core.Services;
@@ -138,5 +139,17 @@ public class Hl7FileServiceTests : IDisposable
         var messages = new Hl7FileService(new Hl7Parser()).LoadHl7File(filePath);
 
         Assert.Equal(2, messages.Count);
+    }
+
+    [Fact]
+    public void LoadHl7File_MessagesRunningOnFromThePreviousSegment_LoadsEach()
+    {
+        var filePath = Path.Combine(_tempDir, "run-on.hl7");
+        File.WriteAllText(filePath, Hl7RunOnSample.Build(4), Encoding.ASCII);
+
+        var messages = new Hl7FileService(new Hl7Parser()).LoadHl7File(filePath);
+
+        Assert.Equal(4, messages.Count);
+        Assert.Equal("Last4", messages[3].PatientLastName);
     }
 }

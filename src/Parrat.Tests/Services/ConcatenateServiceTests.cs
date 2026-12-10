@@ -183,6 +183,16 @@ public class ConcatenateServiceTests : IDisposable
         Assert.Equal(2, (int)info["MessageCount"]);
     }
 
+    [Fact]
+    public void GetHl7FileInfo_MessagesRunningOnFromThePreviousSegment_CountsEach()
+    {
+        var path = WriteFile("run-on.hl7", Hl7RunOnSample.Build(4));
+
+        var info = _service.GetHl7FileInfo(path);
+
+        Assert.Equal(4, (int)info["MessageCount"]);
+    }
+
     #endregion
 
     #region GetHl7MessagePreview

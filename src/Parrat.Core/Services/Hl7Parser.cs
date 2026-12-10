@@ -75,7 +75,9 @@ public class Hl7Parser : IHl7Parser
         // addition to the parsed messages.
         var currentMessageLines = new List<string>();
 
-        foreach (var line in lines)
+        // A header that runs on from the end of the previous message's last
+        // segment is split off first, so it still starts a message.
+        foreach (var line in Hl7HeaderSplitter.SplitLines(lines))
         {
             var trimmedLine = line.Trim();
             if (string.IsNullOrEmpty(trimmedLine))
