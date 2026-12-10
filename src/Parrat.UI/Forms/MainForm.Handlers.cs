@@ -6,6 +6,7 @@ using Parrat.Core.Helpers;
 using Parrat.Core.Interfaces;
 using Parrat.Core.Models;
 using Parrat.Core.Services;
+using Parrat.UI.Controls;
 
 namespace Parrat.UI.Forms;
 
@@ -94,6 +95,7 @@ public partial class MainForm
         mb.MnuTestSiteLatCurrent.Click += (s, e) => OnTestSiteLatCurrent();
         mb.MnuTestSiteLatCustom.Click += (s, e) => OnTestSiteLatCustom();
         mb.MnuFilterCurrentHl7.Click += (s, e) => OnNoahReportability();
+        mb.MnuFilterCurrentXml.Click += (s, e) => OnNoahReportabilityXml();
         mb.MnuFilterCustomPayload.Click += (s, e) => OnNoahCustomPayload();
         mb.MnuNoahServerToggle.Click += (s, e) => OnNoahServerToggle(mb.MnuNoahServerToggle);
 
@@ -1477,29 +1479,11 @@ public partial class MainForm
                     var result = _noahService.InvokeReportabilityApi(
                         msg.RawContent, config, modelForm.SelectedModel.Id);
 
-                    if (result.Success && result.ApiResponseJson != null)
-                    {
-                        SetStatusText($"NOAH: {result.Classification} — {msg.AccessionNumber}");
-                        using var resultsForm = NoahResultsForm.FromJson(
-                            result.ApiResponseJson,
-                            $"HL7 {msg.AccessionNumber}",
-                            idx,
-                            _state.Hl7Messages.Count,
-                            _logger);
-                        resultsForm.ShowDialog(this);
-                    }
-                    else if (result.Success)
-                    {
-                        SetStatusText($"NOAH: {result.Classification} — {msg.AccessionNumber}");
-                        MessageBox.Show($"Result: {result.Classification.ToUpperInvariant()}",
-                            "NOAH Reportability", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    }
-                    else
-                    {
-                        MessageBox.Show($"NOAH filter error.\n\n{result.Classification}",
-                            "NOAH Reportability - Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                        SetStatusText("NOAH reportability: error");
-                    }
+                    ShowNoahResult(result,
+                        $"NOAH: {result.Classification} — {msg.AccessionNumber}",
+                        $"HL7 {msg.AccessionNumber}",
+                        idx,
+                        _state.Hl7Messages.Count);
                 }
                 finally
                 {
@@ -1545,26 +1529,10 @@ public partial class MainForm
                 var minimalHl7 = _noahService.CreateMinimalHl7Message(payloadForm.CustomPayloadText);
                 var result = _noahService.InvokeReportabilityApi(minimalHl7, config, modelForm.SelectedModel.Id);
 
-                if (result.Success && result.ApiResponseJson != null)
-                {
-                    SetStatusText($"NOAH reportability: {result.Classification}");
-                    using var resultsForm = NoahResultsForm.FromJson(
-                        result.ApiResponseJson, "Custom Payload", 0, 1, _logger,
-                        fallbackObxText: payloadForm.CustomPayloadText);
-                    resultsForm.ShowDialog(this);
-                }
-                else if (result.Success)
-                {
-                    SetStatusText($"NOAH reportability: {result.Classification}");
-                    MessageBox.Show($"Result: {result.Classification.ToUpperInvariant()}",
-                        "NOAH Reportability", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                }
-                else
-                {
-                    MessageBox.Show($"NOAH filter error.\n\n{result.Classification}",
-                        "NOAH Reportability - Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    SetStatusText("NOAH reportability: error");
-                }
+                ShowNoahResult(result,
+                    $"NOAH reportability: {result.Classification}",
+                    "Custom Payload", 0, 1,
+                    fallbackObxText: payloadForm.CustomPayloadText);
             }
             finally
             {
@@ -1576,6 +1544,100 @@ public partial class MainForm
             _logger.LogError("NOAH custom payload failed", "NOAH_API", ex);
             MessageBox.Show($"Error: {ex.Message}", "NOAH Reportability - Error",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
+    /// <summary>
+    /// NOAH Reportability for NAACCR XML — sends the current tumor's text fields,
+    /// the ones shown in the main window's text panel, to NOAH as one payload.
+    /// Saves copying that panel into Test custom payload by hand.
+    /// </summary>
+    private void OnNoahReportabilityXml()
+    {
+        try
+        {
+            int idx = _state.CurrentIndex;
+            var tumors = _state.Tumors;
+
+            if (_state.FileType != "xml" || tumors == null || idx < 0 || idx >= tumors.Count)
+            {
+                MessageBox.Show("Select a tumor first.", "NOAH Reportability",
+                    MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            // Check for text before asking for a model, so an empty tumor costs one click.
+            string payload = _noahService.BuildTumorTextPayload(
+                tumors[idx]!, SyntaxHighlightingHelper.TextFieldIds);
+
+            if (string.IsNullOrWhiteSpace(payload))
+            {
+                MessageBox.Show($"Tumor {idx + 1} has no text in its text fields, so there is nothing to send to NOAH.",
+                    "NOAH Reportability", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            var config = _noahService.GetConfig();
+            using var modelForm = new NoahReportabilityForm(_noahService, config, NoahReportabilityForm.DialogMode.ModelSelection, _logger);
+            if (modelForm.ShowDialog(this) != DialogResult.OK || modelForm.SelectedModel == null)
+                return;
+
+            SetStatusText($"NOAH reportability: running on tumor {idx + 1}...");
+            Refresh();
+
+            EnsureNoahServer(config);
+            try
+            {
+                var minimalHl7 = _noahService.CreateMinimalHl7Message(payload);
+                var result = _noahService.InvokeReportabilityApi(minimalHl7, config, modelForm.SelectedModel.Id);
+
+                ShowNoahResult(result,
+                    $"NOAH: {result.Classification} — tumor {idx + 1}",
+                    "Tumor", idx, tumors.Count,
+                    fallbackObxText: payload);
+            }
+            finally
+            {
+                CleanupNoahServerIfNeeded();
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError("NOAH reportability on XML tumor failed", "NOAH_API", ex);
+            MessageBox.Show($"Error: {ex.Message}", "NOAH Reportability - Error",
+                MessageBoxButtons.OK, MessageBoxIcon.Error);
+            SetStatusText("NOAH reportability: error");
+        }
+    }
+
+    /// <summary>
+    /// Shows one NOAH result: the results viewer when NOAH sent its full response,
+    /// a plain message box otherwise, and an error box when the call failed.
+    /// </summary>
+    private void ShowNoahResult(NoahResult result, string successStatus,
+        string recordLabel, int recordIndex, int recordCount, string? fallbackObxText = null)
+    {
+        if (!result.Success)
+        {
+            MessageBox.Show($"NOAH filter error.\n\n{result.Classification}",
+                "NOAH Reportability - Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            SetStatusText("NOAH reportability: error");
+            return;
+        }
+
+        SetStatusText(successStatus);
+
+        if (result.ApiResponseJson != null)
+        {
+            using var resultsForm = NoahResultsForm.FromJson(
+                result.ApiResponseJson, recordLabel, recordIndex, recordCount, _logger,
+                fallbackObxText: fallbackObxText);
+            resultsForm.ShowDialog(this);
+        }
+        else
+        {
+            MessageBox.Show($"Result: {result.Classification.ToUpperInvariant()}",
+                "NOAH Reportability", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 

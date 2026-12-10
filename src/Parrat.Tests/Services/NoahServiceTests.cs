@@ -1,6 +1,8 @@
+using System.Xml;
 using Parrat.Core.Helpers;
 using Parrat.Core.Models;
 using Parrat.Core.Services;
+using Parrat.Tests.Helpers;
 using Xunit;
 
 namespace Parrat.Tests.Services;
@@ -205,6 +207,103 @@ public class NoahServiceTests : IDisposable
         Assert.Contains("|Patient info|", obxSegments[1]);
         Assert.Contains("|Diagnosis text|", obxSegments[2]);
         Assert.Contains("|More text|", obxSegments[3]);
+    }
+
+    #endregion
+
+    #region BuildTumorTextPayload
+
+    private static readonly string[] TextFieldIds = { "textDxProcPe", "textDxProcPath", "textRemarks" };
+
+    private static XmlNode LoadFirstTumor(string xml)
+    {
+        var doc = new XmlDocument();
+        doc.LoadXml(xml);
+        var nsMgr = new XmlNamespaceManager(doc.NameTable);
+        nsMgr.AddNamespace("n", NaaccrXmlTestHelper.NaaccrNamespace);
+        return doc.SelectSingleNode("//n:Tumor", nsMgr)!;
+    }
+
+    private static string TumorXml(string tumorItems, string patientItems = "") =>
+        $@"<NaaccrData xmlns=""{NaaccrXmlTestHelper.NaaccrNamespace}"">
+  <Patient>{patientItems}
+    <Tumor>{tumorItems}</Tumor>
+  </Patient>
+</NaaccrData>";
+
+    [Fact]
+    public void BuildTumorTextPayload_JoinsFieldsInGivenOrderNotDocumentOrder()
+    {
+        var tumor = LoadFirstTumor(TumorXml(
+            @"<Item naaccrId=""textRemarks"">Remarks text</Item>
+              <Item naaccrId=""textDxProcPath"">Invasive ductal carcinoma</Item>
+              <Item naaccrId=""textDxProcPe"">Mass in left breast</Item>"));
+
+        var payload = _service.BuildTumorTextPayload(tumor, TextFieldIds);
+
+        Assert.Equal("Mass in left breast\nInvasive ductal carcinoma\nRemarks text", payload);
+    }
+
+    [Fact]
+    public void BuildTumorTextPayload_SkipsBlankFieldsAndFieldsNotInList()
+    {
+        var tumor = LoadFirstTumor(TumorXml(
+            @"<Item naaccrId=""textDxProcPe"">   </Item>
+              <Item naaccrId=""primarySite"">C509</Item>
+              <Item naaccrId=""textDxProcPath"">Carcinoma</Item>"));
+
+        var payload = _service.BuildTumorTextPayload(tumor, TextFieldIds);
+
+        Assert.Equal("Carcinoma", payload);
+    }
+
+    [Fact]
+    public void BuildTumorTextPayload_KeepsLineBreaksInsideAFieldAndTrimsItsEnds()
+    {
+        var tumor = LoadFirstTumor(TumorXml(
+            "<Item naaccrId=\"textDxProcPath\">\nA. Left breast\nB. Lymph node\n\n</Item>"));
+
+        var payload = _service.BuildTumorTextPayload(tumor, TextFieldIds);
+
+        Assert.Equal("A. Left breast\nB. Lymph node", payload);
+    }
+
+    [Fact]
+    public void BuildTumorTextPayload_IgnoresPatientLevelItems()
+    {
+        var tumor = LoadFirstTumor(TumorXml(
+            tumorItems: @"<Item naaccrId=""primarySite"">C509</Item>",
+            patientItems: @"<Item naaccrId=""textRemarks"">Patient-level remarks</Item>"));
+
+        var payload = _service.BuildTumorTextPayload(tumor, TextFieldIds);
+
+        Assert.Equal("", payload);
+    }
+
+    [Fact]
+    public void BuildTumorTextPayload_DecodesXmlEntities()
+    {
+        var tumor = LoadFirstTumor(TumorXml(
+            @"<Item naaccrId=""textDxProcPath"">Margins &lt; 1 mm &amp; clear</Item>"));
+
+        var payload = _service.BuildTumorTextPayload(tumor, TextFieldIds);
+
+        Assert.Equal("Margins < 1 mm & clear", payload);
+    }
+
+    [Fact]
+    public void BuildTumorTextPayload_EachFieldBecomesItsOwnObxWithNoEmptyOnes()
+    {
+        var tumor = LoadFirstTumor(TumorXml(
+            @"<Item naaccrId=""textDxProcPe"">Mass in left breast</Item>
+              <Item naaccrId=""textDxProcPath"">Invasive ductal carcinoma</Item>"));
+
+        var msg = _service.CreateMinimalHl7Message(_service.BuildTumorTextPayload(tumor, TextFieldIds));
+        var obxSegments = msg.Split('\r').Where(s => s.StartsWith("OBX|")).ToArray();
+
+        Assert.Equal(2, obxSegments.Length);
+        Assert.Contains("|Mass in left breast|", obxSegments[0]);
+        Assert.Contains("|Invasive ductal carcinoma|", obxSegments[1]);
     }
 
     #endregion
