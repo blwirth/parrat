@@ -415,6 +415,16 @@ public class FolderLoadServiceTests : IDisposable
     }
 
     [Fact]
+    public void CountRecords_Hl7_Utf16FileWithByteOrderMark_CountsEveryMessage()
+    {
+        var path = Path.Combine(_folder, "utf16.hl7");
+        File.WriteAllText(path, BuildHl7(3), System.Text.Encoding.Unicode);
+
+        Assert.Equal(3, _service.CountRecords(DetectedFileFormat.Hl7, new[] { path }));
+        Assert.Equal(3, _service.LoadHl7Files(new[] { path }).Records.Count);
+    }
+
+    [Fact]
     public void CountRecords_Xml_CountsTumorsNotPatients()
     {
         // A patient may carry several tumors, so the two counts differ.

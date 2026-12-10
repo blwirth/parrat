@@ -159,7 +159,10 @@ public class FolderLoadService : IFolderLoadService
     private static IEnumerable<string> ReadLines(string path, Encoding encoding)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 64 * 1024);
-        using var reader = new StreamReader(stream, encoding, false, 64 * 1024);
+        // A byte order mark overrides the encoding given, as it does when the
+        // files are loaded, so a UTF-16 file is counted rather than read as zero.
+        using var reader = new StreamReader(
+            stream, encoding, detectEncodingFromByteOrderMarks: true, 64 * 1024);
 
         string? line;
         while ((line = reader.ReadLine()) != null)

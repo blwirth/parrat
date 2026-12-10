@@ -25,7 +25,8 @@ public class Hl7FileService : IHl7FileService
         // Streamed a line at a time rather than read whole. Buffering the text
         // of a large file costs several copies of it — the string itself, then
         // one per line-ending normalization pass — before parsing even starts.
-        // Read as ASCII, matching PS: Get-Content -Encoding ASCII
+        // Read as ASCII, matching PS: Get-Content -Encoding ASCII, unless the
+        // file starts with a byte order mark (see ReadLines).
         return _parser.ParseLines(ReadLines(filePath));
     }
 
@@ -33,7 +34,12 @@ public class Hl7FileService : IHl7FileService
     {
         using var stream = new FileStream(
             filePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, ReadBufferSize);
-        using var reader = new StreamReader(stream, Encoding.ASCII, false, ReadBufferSize);
+        // A byte order mark decides the encoding when there is one. Files saved
+        // by Windows tools are often UTF-16 with a BOM; read as ASCII, no line
+        // starts with "MSH|" and the file loads no messages at all. A UTF-8 BOM
+        // read as ASCII hides the first MSH and drops the first message.
+        using var reader = new StreamReader(
+            stream, Encoding.ASCII, detectEncodingFromByteOrderMarks: true, ReadBufferSize);
 
         string? line;
         while ((line = reader.ReadLine()) != null)

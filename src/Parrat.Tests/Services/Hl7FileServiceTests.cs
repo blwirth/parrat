@@ -86,4 +86,57 @@ public class Hl7FileServiceTests : IDisposable
         Assert.Single(reloaded);
         Assert.Equal("Smith", reloaded[0].PatientLastName);
     }
+
+    // Two messages shaped like a facility file that would not load: each has a
+    // second OBR group (OBR|3) after its first four OBX lines.
+    private static string TwoMessagesWithSecondObrGroup()
+    {
+        var lines = new List<string>();
+        foreach (var (id, last) in new[] { ("M1", "Smith"), ("M2", "Jones") })
+        {
+            lines.Add($"MSH|^~\\&|LAB|FAC|REG|STATE|20251201120000||ORU^R01|{id}|P|2.5.1");
+            lines.Add($"PID|1||{id}MRN^^^FAC^MR||{last}^Pat||19600101|F");
+            lines.Add("OBR|1||ACC1||88305^Surgical Pathology");
+            for (int i = 1; i <= 4; i++) lines.Add($"OBX|{i}|TX|22637-3^Final Diagnosis^LN|1|Diagnosis line {i}||||||F");
+            lines.Add("OBR|3||ACC1B||88305^Surgical Pathology");
+            for (int i = 1; i <= 4; i++) lines.Add($"OBX|{i}|TX|22636-5^Clinical History^LN|1|History line {i}||||||F");
+        }
+        return string.Join("\r\n", lines) + "\r\n";
+    }
+
+    public static TheoryData<string> EncodingsWithByteOrderMark => new()
+    {
+        "utf-16LE",
+        "utf-16BE",
+        "utf-8",
+        "utf-32LE"
+    };
+
+    [Theory]
+    [MemberData(nameof(EncodingsWithByteOrderMark))]
+    public void LoadHl7File_FileWithByteOrderMark_LoadsEveryMessage(string encodingName)
+    {
+        var encoding = encodingName == "utf-8" ? new UTF8Encoding(encoderShouldEmitUTF8Identifier: true) : Encoding.GetEncoding(encodingName);
+        var filePath = Path.Combine(_tempDir, $"bom-{encodingName}.hl7");
+        File.WriteAllBytes(filePath, encoding.GetPreamble().Concat(encoding.GetBytes(TwoMessagesWithSecondObrGroup())).ToArray());
+
+        var messages = new Hl7FileService(new Hl7Parser()).LoadHl7File(filePath);
+
+        Assert.Equal(2, messages.Count);
+        Assert.Equal("Smith", messages[0].PatientLastName);
+        Assert.Equal("Jones", messages[1].PatientLastName);
+        Assert.All(messages, m => Assert.Equal(2, m.Segments["OBR"].Count));
+        Assert.All(messages, m => Assert.Equal(8, m.Segments["OBX"].Count));
+    }
+
+    [Fact]
+    public void LoadHl7File_WithoutByteOrderMark_StillReadsAsAscii()
+    {
+        var filePath = Path.Combine(_tempDir, "plain.hl7");
+        File.WriteAllBytes(filePath, Encoding.ASCII.GetBytes(TwoMessagesWithSecondObrGroup()));
+
+        var messages = new Hl7FileService(new Hl7Parser()).LoadHl7File(filePath);
+
+        Assert.Equal(2, messages.Count);
+    }
 }
