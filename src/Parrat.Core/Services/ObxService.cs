@@ -1,3 +1,4 @@
+using Parrat.Core.Helpers;
 using System.Text;
 using Parrat.Core.Interfaces;
 using Parrat.Core.Models;
@@ -71,7 +72,9 @@ public class ObxService : IObxService
         // Normalize line endings
         rawContent = rawContent.Replace("\r\n", "\n").Replace("\r", "\n");
 
-        var lines = rawContent.Split('\n');
+        // A header that ran on from an OBX would add its pipes to the OBX's
+        // count and hide a truncated OBX, so it starts its own line first.
+        var lines = Hl7HeaderSplitter.SplitLines(rawContent.Split('\n')).ToArray();
         var result = new string[lines.Length];
 
         for (int i = 0; i < lines.Length; i++)
@@ -147,7 +150,9 @@ public class ObxService : IObxService
         // Normalize line endings
         rawContent = rawContent.Replace("\r\n", "\n").Replace("\r", "\n");
 
-        var lines = rawContent.Split('\n');
+        // A header that ran on from an empty OBX would be removed with it,
+        // joining that message to the one before, so it starts its own line first.
+        var lines = Hl7HeaderSplitter.SplitLines(rawContent.Split('\n')).ToArray();
         var result = new List<string>(lines.Length);
 
         foreach (var line in lines)

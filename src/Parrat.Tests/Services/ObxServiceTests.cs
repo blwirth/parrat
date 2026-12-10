@@ -11,6 +11,19 @@ public class ObxServiceTests
     #region RepairObxInRawContent
 
     [Fact]
+    public void RepairObxInRawContent_TruncatedObxRunningIntoTheNextHeader_IsPaddedAndTheHeaderKept()
+    {
+        var content = "MSH|^~\\&|A|F\nPID|1||001||Ames^A\nOBX|1|TXMSH|^~\\&|B|F\nPID|1||002||Baker^B\nOBX|1|TX|||Text 2";
+
+        var (modifiedContent, fixedCount) = _service.RepairObxInRawContent(content);
+
+        Assert.Equal(1, fixedCount);
+        var lines = modifiedContent.Split('\n');
+        Assert.Contains("OBX|1|TX|||", lines);
+        Assert.Equal(2, lines.Count(l => l.StartsWith("MSH|", StringComparison.Ordinal)));
+    }
+
+    [Fact]
     public void RepairObxInRawContent_PadsObxWithFewerPipesThanMinFields()
     {
         var content = "MSH|^~\\&|App|Fac\nOBX|1|TX";
@@ -114,6 +127,31 @@ public class ObxServiceTests
     #endregion
 
     #region RemoveEmptyObx5FromRawContent
+
+    [Fact]
+    public void RemoveEmptyObx5FromRawContent_EmptyObxRunningIntoTheNextHeader_KeepsTheNextMessage()
+    {
+        var content = "MSH|^~\\&|A|F\nPID|1||001||Ames^A\nOBX|1|TX|||Text 1\nOBX|2|TX|||||||F|||20251201^ABCMSH|^~\\&|B|F\nPID|1||002||Baker^B\nOBX|1|TX|||Text 2";
+
+        var (modifiedContent, removedCount) = _service.RemoveEmptyObx5FromRawContent(content);
+
+        Assert.Equal(1, removedCount);
+        Assert.DoesNotContain("OBX|2", modifiedContent);
+        var messages = new Hl7Parser().Parse(modifiedContent);
+        Assert.Equal(2, messages.Count);
+        Assert.Contains("PID|1||002||Baker^B", messages[1].RawContent);
+        Assert.DoesNotContain("Baker", messages[0].RawContent);
+    }
+
+    [Fact]
+    public void RemoveEmptyObx5FromRawContent_NothingRunsOn_KeepsEveryOtherLineAsItWas()
+    {
+        var content = "MSH|^~\\&|A|F\nOBX|1|TX|||Text 1\nOBX|2|TX|||||||F\n\nMSH|^~\\&|B|F\nOBX|1|TX|||Text 2\n";
+
+        var (modifiedContent, _) = _service.RemoveEmptyObx5FromRawContent(content);
+
+        Assert.Equal("MSH|^~\\&|A|F\nOBX|1|TX|||Text 1\n\nMSH|^~\\&|B|F\nOBX|1|TX|||Text 2\n", modifiedContent);
+    }
 
     [Fact]
     public void RemoveEmptyObx5FromRawContent_RemovesEmptyObx5()
