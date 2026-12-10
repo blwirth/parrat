@@ -59,6 +59,10 @@ public class Hl7FileService : IHl7FileService
             first = false;
         }
 
+        // End with a line break, so a file joined after this one cannot run on.
+        if (!first)
+            sb.Append('\n');
+
         File.WriteAllText(filePath, sb.ToString(), Encoding.ASCII);
     }
 }

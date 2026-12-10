@@ -328,7 +328,8 @@ public class SplitFileService : ISplitFileService
         {
             string outputFileName = $"{baseName}_{ranges[i].Label}{extension}";
             string outputPath = System.IO.Path.Combine(outputDirectory, outputFileName);
-            string content = string.Join("\r\n\r\n", buckets[i]);
+            // Ends with a line break, so a file joined after this one cannot run on.
+            string content = buckets[i].Count == 0 ? "" : string.Join("\r\n\r\n", buckets[i]) + "\r\n";
             File.WriteAllText(outputPath, content, System.Text.Encoding.ASCII);
         }
     }

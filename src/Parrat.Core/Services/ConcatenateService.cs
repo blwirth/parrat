@@ -391,6 +391,10 @@ public class ConcatenateService : IConcatenateService
             stream.Write(trimmedContent);
             needsNewline = true;
         }
+
+        // End with a line break, so a file joined after this one cannot run on.
+        if (needsNewline)
+            stream.Write("\r\n");
     }
 
     public void WriteConcatenatedHl7FromPaths(string[] filePaths, string outputPath)
@@ -417,6 +421,10 @@ public class ConcatenateService : IConcatenateService
             stream.Write(trimmedContent);
             needsNewline = true;
         }
+
+        // End with a line break, so a file joined after this one cannot run on.
+        if (needsNewline)
+            stream.Write("\r\n");
     }
 
     #endregion

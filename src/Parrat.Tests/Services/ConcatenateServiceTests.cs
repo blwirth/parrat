@@ -1,3 +1,4 @@
+using Parrat.Core.Helpers;
 using System.Xml;
 using Parrat.Core.Services;
 using Parrat.Tests.Helpers;
@@ -230,6 +231,38 @@ public class ConcatenateServiceTests : IDisposable
         var content = File.ReadAllText(outputPath);
         Assert.Contains("MSH|^~\\&|A", content);
         Assert.Contains("MSH|^~\\&|B", content);
+    }
+
+    [Fact]
+    public void WriteConcatenatedHl7FromPaths_FilesWithoutAFinalLineBreak_EveryMessageStartsALine()
+    {
+        var path1 = WriteFile("no-eol-1.hl7", "MSH|^~\\&|A|F\rPID|1||001\rOBX|1|TX|||Text 1");
+        var path2 = WriteFile("no-eol-2.hl7", "MSH|^~\\&|B|F\nPID|1||002\nOBX|1|TX|||Text 2");
+        var outputPath = Path.Combine(_tempDir, "merged-no-eol.hl7");
+
+        _service.WriteConcatenatedHl7FromPaths(new[] { path1, path2 }, outputPath);
+
+        AssertEveryMessageStartsALine(File.ReadAllText(outputPath), 2);
+    }
+
+    [Fact]
+    public void WriteConcatenatedHl7_FilesWithoutAFinalLineBreak_EveryMessageStartsALine()
+    {
+        var path1 = WriteFile("dlg-1.hl7", "MSH|^~\\&|A|F\r\nPID|1||001\r\nOBX|1|TX|||Text 1");
+        var path2 = WriteFile("dlg-2.hl7", "MSH|^~\\&|B|F\rPID|1||002\rOBX|1|TX|||Text 2");
+        var outputPath = Path.Combine(_tempDir, "merged-dialog.hl7");
+
+        _service.WriteConcatenatedHl7(new[] { path1, path2 }.Select(_service.GetHl7FileInfo).ToList(), outputPath);
+
+        AssertEveryMessageStartsALine(File.ReadAllText(outputPath), 2);
+    }
+
+    private static void AssertEveryMessageStartsALine(string content, int expectedMessages)
+    {
+        var lines = content.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+        Assert.Equal(expectedMessages, lines.Count(l => l.StartsWith("MSH|", StringComparison.Ordinal)));
+        Assert.Equal(0, lines.Sum(Hl7HeaderSplitter.CountRunOnHeaders));
+        Assert.True(content.EndsWith("\n"), "the file should end with a line break");
     }
 
     #endregion

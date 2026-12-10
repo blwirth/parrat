@@ -1,3 +1,4 @@
+using Parrat.Core.Helpers;
 using Parrat.Core.Services;
 using Parrat.Tests.Helpers;
 using Xunit;
@@ -206,6 +207,24 @@ public class SplitFileServiceTests : IDisposable
 
         Assert.True(File.Exists(Path.Combine(outputDir, "input_A-M.hl7")));
         Assert.True(File.Exists(Path.Combine(outputDir, "input_N-Z.hl7")));
+    }
+
+    [Fact]
+    public void SplitHl7File_OutputsStartEveryMessageOnALineAndEndWithALineBreak()
+    {
+        var filePath = Path.Combine(_tempDir, "split-run-on.hl7");
+        File.WriteAllText(filePath, Hl7RunOnSample.Build(3));
+        var outputDir = Path.Combine(_tempDir, "split-run-on-out");
+        Directory.CreateDirectory(outputDir);
+
+        _service.SplitHl7File(_service.GetHl7FileSplitInfo(filePath), filePath, 2, outputDir);
+
+        // Last1..Last3 all sort into A-M.
+        var content = File.ReadAllText(Path.Combine(outputDir, "split-run-on_A-M.hl7"));
+        var lines = content.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+        Assert.Equal(3, lines.Count(l => l.StartsWith("MSH|", StringComparison.Ordinal)));
+        Assert.Equal(0, lines.Sum(Hl7HeaderSplitter.CountRunOnHeaders));
+        Assert.EndsWith("\r\n", content);
     }
 
     #endregion

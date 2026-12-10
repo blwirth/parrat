@@ -515,7 +515,7 @@ public partial class MainForm
             var directory = Path.GetDirectoryName(_state.CurrentFilePath) ?? ".";
             var outputPath = Path.Combine(directory, $"{originalFileName}-obx{extension}");
 
-            File.WriteAllText(outputPath, result.Content, System.Text.Encoding.ASCII);
+            File.WriteAllText(outputPath, WithFinalLineBreak(result.Content), System.Text.Encoding.ASCII);
 
             _logger.Log("INFO", $"Fix OBX 3.1: fixed {result.RepairedCount} segments, saved to {Path.GetFileName(outputPath)}", "MODIFY_HL7");
             SetStatusText($"Loaded: {Path.GetFileName(_state.CurrentFilePath)} (Messages: {_state.Hl7Messages.Count})");
@@ -577,7 +577,7 @@ public partial class MainForm
             var directory = Path.GetDirectoryName(_state.CurrentFilePath) ?? ".";
             var outputPath = Path.Combine(directory, $"{originalFileName}-no-empty-obx5{extension}");
 
-            File.WriteAllText(outputPath, result.Content, System.Text.Encoding.ASCII);
+            File.WriteAllText(outputPath, WithFinalLineBreak(result.Content), System.Text.Encoding.ASCII);
 
             _logger.Log("INFO", $"Remove Empty OBX5: removed {result.RemovedCount} segments, saved to {Path.GetFileName(outputPath)}", "MODIFY_HL7");
             SetStatusText($"Loaded: {Path.GetFileName(_state.CurrentFilePath)} (Messages: {_state.Hl7Messages.Count})");
@@ -2459,4 +2459,11 @@ public partial class MainForm
             _noahServerProcess = null;
         }
     }
+
+    /// <summary>
+    /// The content ending with a line break, so a file joined after this one
+    /// cannot run its first header onto this file's last segment.
+    /// </summary>
+    private static string WithFinalLineBreak(string content) =>
+        content.Length == 0 || content.EndsWith('\n') ? content : content + "\n";
 }

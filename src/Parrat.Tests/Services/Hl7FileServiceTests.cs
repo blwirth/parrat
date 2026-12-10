@@ -1,3 +1,4 @@
+using Parrat.Core.Helpers;
 using Parrat.Tests.Helpers;
 using System.Text;
 using Parrat.Core.Models;
@@ -151,5 +152,44 @@ public class Hl7FileServiceTests : IDisposable
 
         Assert.Equal(4, messages.Count);
         Assert.Equal("Last4", messages[3].PatientLastName);
+    }
+
+    [Fact]
+    public void SaveHl7File_EveryMessageStartsALineAndTheFileEndsWithALineBreak()
+    {
+        var service = new Hl7FileService(new Hl7Parser());
+        var source = Path.Combine(_tempDir, "source.hl7");
+        File.WriteAllText(source, Hl7RunOnSample.Build(3), Encoding.ASCII);
+        var savePath = Path.Combine(_tempDir, "saved.hl7");
+
+        service.SaveHl7File(savePath, service.LoadHl7File(source));
+
+        AssertEveryMessageStartsALine(File.ReadAllText(savePath), 3);
+    }
+
+    [Fact]
+    public void SaveHl7File_TwoSavedFilesJoinedByteForByte_DoNotRunOn()
+    {
+        var service = new Hl7FileService(new Hl7Parser());
+        var source = Path.Combine(_tempDir, "source2.hl7");
+        File.WriteAllText(source, Hl7RunOnSample.Build(2), Encoding.ASCII);
+        var messages = service.LoadHl7File(source);
+        var first = Path.Combine(_tempDir, "first.hl7");
+        var second = Path.Combine(_tempDir, "second.hl7");
+        service.SaveHl7File(first, messages);
+        service.SaveHl7File(second, messages);
+
+        // What a script doing "copy /b first.hl7+second.hl7" produces.
+        var joined = File.ReadAllText(first) + File.ReadAllText(second);
+
+        AssertEveryMessageStartsALine(joined, 4);
+    }
+
+    private static void AssertEveryMessageStartsALine(string content, int expectedMessages)
+    {
+        var lines = content.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+        Assert.Equal(expectedMessages, lines.Count(l => l.StartsWith("MSH|", StringComparison.Ordinal)));
+        Assert.Equal(0, lines.Sum(Hl7HeaderSplitter.CountRunOnHeaders));
+        Assert.True(content.EndsWith("\n"), "the file should end with a line break");
     }
 }
