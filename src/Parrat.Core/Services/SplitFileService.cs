@@ -1,4 +1,5 @@
 using System.Xml;
+using Parrat.Core.Helpers;
 using Parrat.Core.Interfaces;
 
 namespace Parrat.Core.Services;
@@ -165,7 +166,7 @@ public class SplitFileService : ISplitFileService
             var messageData = new List<Dictionary<string, object>>();
             var currentMessageLines = new List<string>();
 
-            foreach (var line in content.Split('\n'))
+            foreach (var line in Hl7HeaderSplitter.SplitLines(content.Split('\n')))
             {
                 string trimmedLine = line.Trim();
                 if (string.IsNullOrEmpty(trimmedLine)) continue;
@@ -327,7 +328,8 @@ public class SplitFileService : ISplitFileService
         {
             string outputFileName = $"{baseName}_{ranges[i].Label}{extension}";
             string outputPath = System.IO.Path.Combine(outputDirectory, outputFileName);
-            string content = string.Join("\r\n\r\n", buckets[i]);
+            // Ends with a line break, so a file joined after this one cannot run on.
+            string content = buckets[i].Count == 0 ? "" : string.Join("\r\n\r\n", buckets[i]) + "\r\n";
             File.WriteAllText(outputPath, content, System.Text.Encoding.ASCII);
         }
     }

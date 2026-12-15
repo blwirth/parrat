@@ -1,5 +1,6 @@
 using System.Text;
 using System.Xml;
+using Parrat.Core.Helpers;
 using Parrat.Core.Interfaces;
 using Parrat.Core.Models;
 
@@ -132,7 +133,7 @@ public class FolderLoadService : IFolderLoadService
     {
         int count = 0;
 
-        foreach (var line in ReadLines(path, Encoding.ASCII))
+        foreach (var line in Hl7HeaderSplitter.SplitLines(ReadLines(path, Encoding.ASCII)))
         {
             // Trimmed, matching how the parser decides a line starts a message.
             if (line.AsSpan().Trim().StartsWith("MSH|".AsSpan(), StringComparison.Ordinal))
@@ -159,7 +160,10 @@ public class FolderLoadService : IFolderLoadService
     private static IEnumerable<string> ReadLines(string path, Encoding encoding)
     {
         using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite, 64 * 1024);
-        using var reader = new StreamReader(stream, encoding, false, 64 * 1024);
+        // A byte order mark overrides the encoding given, as it does when the
+        // files are loaded, so a UTF-16 file is counted rather than read as zero.
+        using var reader = new StreamReader(
+            stream, encoding, detectEncodingFromByteOrderMarks: true, 64 * 1024);
 
         string? line;
         while ((line = reader.ReadLine()) != null)

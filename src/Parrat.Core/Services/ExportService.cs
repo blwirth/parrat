@@ -178,7 +178,11 @@ public class ExportService : IExportService
         if (exportedMessages.Count == 0)
             return;
 
-        string combinedContent = string.Join("", exportedMessages);
+        // A message's raw content does not end with a line break, so joining
+        // them with nothing ran each header onto the previous message's last
+        // segment. Each message now ends with one, the last included, so the
+        // file can also be joined to others without running on.
+        string combinedContent = string.Join("\n", exportedMessages) + "\n";
         File.WriteAllText(outputPath, combinedContent, Encoding.ASCII);
     }
 

@@ -601,6 +601,27 @@ public class ExportServiceTests : IDisposable
         Assert.DoesNotContain("MSH|^~\\&|A", content);
     }
 
+    [Fact]
+    public void ExportSelectedHl7_SeveralParsedMessages_EachStartsOnItsOwnLine()
+    {
+        var messages = new Hl7Parser().Parse(Hl7RunOnSample.Build(3).Replace("^ABCMSH|", "^ABC\nMSH|"));
+        var outputPath = Path.Combine(_tempDir, "selected-several.hl7");
+
+        new ExportService().ExportSelectedHl7(new[] { 0, 1, 2 }, messages, outputPath);
+
+        var content = File.ReadAllText(outputPath);
+        AssertEveryMessageStartsALine(content, 3);
+        Assert.Equal(3, new Hl7Parser().Parse(content).Count);
+    }
+
+    private static void AssertEveryMessageStartsALine(string content, int expectedMessages)
+    {
+        var lines = content.Split(new[] { "\r\n", "\r", "\n" }, StringSplitOptions.None);
+        Assert.Equal(expectedMessages, lines.Count(l => l.StartsWith("MSH|", StringComparison.Ordinal)));
+        Assert.Equal(0, lines.Sum(Hl7HeaderSplitter.CountRunOnHeaders));
+        Assert.True(content.EndsWith("\n"), "the file should end with a line break");
+    }
+
     // =====================================================================
     //  ExportSelectedCsv (delegates to ExportTumorsCsv)
     // =====================================================================

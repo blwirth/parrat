@@ -601,10 +601,20 @@ If NOAH is already running on another server, the POST request will fail.
 
 [NOTE]
 ====
-Since NOAH only accepts HL7 records, *Test current HL7 (NOAH)* is disabled when an XML file is loaded.
+Since NOAH only accepts HL7 records, *Test current HL7 (NOAH)* is disabled when an XML file is loaded. Use *Test current XML (NOAH)* instead.
 ====
 
 For sending a custom payload independent of a loaded file, see <<Testing Custom Payload with NOAH>>.
+
+==== Testing XML Records with NOAH
+
+To check whether the selected tumor in a NAACCR XML file is reportable, select *Test current XML (NOAH)* from the *Tools* menu. The item is available only when an XML file or XML folder is loaded.
+
+PARRAT sends the text fields shown in the middle panel of the main window, so you do not have to copy them into a custom payload by hand. It sends only the text of each field, without the field names. Empty fields are skipped. If the tumor has no text in any of these fields, PARRAT says so and sends nothing.
+
+The text is sent the same way as a custom payload: a minimal HL7 message in which each line of text is its own OBX segment. See <<Testing Custom Payload with NOAH>>. Choose the model, and the results open in the same window as *Test current HL7 (NOAH)*.
+
+To test several tumors in a row, select the next tumor and select *Test current XML (NOAH)* again. To avoid starting NOAH for every tumor, see <<Keeping the NOAH Server Alive>>.
 
 ==== Keeping the NOAH Server Alive
 

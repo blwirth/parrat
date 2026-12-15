@@ -72,6 +72,7 @@ public class MenuBuilder
     public ToolStripMenuItem MnuTestSiteLatCurrent { get; private set; } = null!;
     public ToolStripMenuItem MnuTestSiteLatCustom { get; private set; } = null!;
     public ToolStripMenuItem MnuFilterCurrentHl7 { get; private set; } = null!;
+    public ToolStripMenuItem MnuFilterCurrentXml { get; private set; } = null!;
     public ToolStripMenuItem MnuFilterCustomPayload { get; private set; } = null!;
     public ToolStripMenuItem MnuNoahServerToggle { get; private set; } = null!;
 
@@ -347,6 +348,14 @@ public class MenuBuilder
         // Click handler wired by MainForm.Handlers.cs
         mnuTools.DropDownItems.Add(MnuFilterCurrentHl7);
 
+        MnuFilterCurrentXml = new ToolStripMenuItem("Test current XML (NOAH)")
+        {
+            Enabled = false,
+            ToolTipText = "Send the current tumor's text fields to NOAH"
+        };
+        // Click handler wired by MainForm.Handlers.cs
+        mnuTools.DropDownItems.Add(MnuFilterCurrentXml);
+
         MnuFilterCustomPayload = new ToolStripMenuItem("Test custom payload (NOAH)");
         // Click handler wired by MainForm.Handlers.cs
         mnuTools.DropDownItems.Add(MnuFilterCustomPayload);
@@ -360,6 +369,7 @@ public class MenuBuilder
         {
             var fileType = _state.FileType;
             MnuFilterCurrentHl7.Enabled = fileType == "hl7";
+            MnuFilterCurrentXml.Enabled = fileType == "xml";
             MnuTestSiteLatCurrent.Enabled = fileType == "xml" || fileType == "hl7";
         };
 

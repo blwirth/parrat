@@ -1,3 +1,4 @@
+using Parrat.Tests.Helpers;
 using Parrat.Core.Services;
 using Xunit;
 
@@ -592,4 +593,16 @@ public class Hl7ParserTests
     }
 
     #endregion
+
+    [Fact]
+    public void Parse_MessagesRunningOnFromThePreviousSegment_EachStartAMessage()
+    {
+        var messages = _parser.Parse(Hl7RunOnSample.Build(3));
+
+        Assert.Equal(3, messages.Count);
+        Assert.Equal(new[] { "Last1", "Last2", "Last3" }, messages.Select(m => m.PatientLastName));
+        Assert.All(messages, m => Assert.Single(m.Segments["MSH"]));
+        // The segment the header ran on from keeps its own text and nothing of the next message.
+        Assert.EndsWith("20251201^ABC", messages[0].Segments["OBX"][0]);
+    }
 }

@@ -49,7 +49,11 @@ public static class FileFormatValidator
 
         string? currentMsh = null;
 
+        int runOnHeaders = 0;
         foreach (var rawLine in lines)
+            runOnHeaders += Hl7HeaderSplitter.CountRunOnHeaders(rawLine);
+
+        foreach (var rawLine in Hl7HeaderSplitter.SplitLines(lines))
         {
             var line = rawLine.Trim();
             if (string.IsNullOrEmpty(line)) continue;
@@ -111,6 +115,13 @@ public static class FileFormatValidator
 
         if (messagesWithPid == 0)
             warnings.Add("No PID (patient identification) segments found in any message.");
+
+        // Listed first, so the limit on warnings below never hides it.
+        if (runOnHeaders > 0)
+            warnings.Insert(0,
+                $"{runOnHeaders} {(runOnHeaders == 1 ? "message does" : "messages do")} not start on a new line: " +
+                "each MSH follows the previous message's last segment with no line break, which happens when " +
+                "files are joined without one. PARRAT has separated them, but other programs may not.");
 
         // Limit warnings to avoid flooding
         if (warnings.Count > 5)

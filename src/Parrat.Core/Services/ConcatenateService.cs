@@ -311,7 +311,7 @@ public class ConcatenateService : IConcatenateService
         try
         {
             var content = File.ReadAllText(filePath, Encoding.ASCII);
-            var messageCount = Regex.Matches(content, @"(?m)^MSH\|").Count;
+            var messageCount = Hl7HeaderSplitter.CountMessages(content);
             var fileSize = new FileInfo(filePath).Length;
 
             return new Dictionary<string, object>
@@ -391,6 +391,10 @@ public class ConcatenateService : IConcatenateService
             stream.Write(trimmedContent);
             needsNewline = true;
         }
+
+        // End with a line break, so a file joined after this one cannot run on.
+        if (needsNewline)
+            stream.Write("\r\n");
     }
 
     public void WriteConcatenatedHl7FromPaths(string[] filePaths, string outputPath)
@@ -417,6 +421,10 @@ public class ConcatenateService : IConcatenateService
             stream.Write(trimmedContent);
             needsNewline = true;
         }
+
+        // End with a line break, so a file joined after this one cannot run on.
+        if (needsNewline)
+            stream.Write("\r\n");
     }
 
     #endregion

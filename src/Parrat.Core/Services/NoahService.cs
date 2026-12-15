@@ -3,6 +3,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Xml;
 using Parrat.Core.Helpers;
 using Parrat.Core.Interfaces;
 using Parrat.Core.Models;
@@ -422,6 +423,34 @@ public class NoahService : INoahService
             segments.Add("OBX|1|FT|22637-3^Final Diagnosis^LN|1|||||||F");
 
         return string.Join("\r", segments);
+    }
+
+    public string BuildTumorTextPayload(XmlNode tumor, IEnumerable<string> textFieldIds)
+    {
+        // Only the tumor's own Items count, the same ones the main window's text
+        // panel shows. Child elements are walked directly so a field id can never
+        // break an XPath query; the first Item with an id wins, as it does there.
+        var valuesById = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (XmlNode child in tumor.ChildNodes)
+        {
+            if (child.NodeType != XmlNodeType.Element || child.LocalName != "Item")
+                continue;
+
+            string? id = child.Attributes?["naaccrId"]?.Value;
+            if (id != null && !valuesById.ContainsKey(id))
+                valuesById[id] = child.InnerText;
+        }
+
+        // One newline between fields, not a blank line: every line becomes its
+        // own OBX, and a blank line would add an OBX with an empty OBX-5.
+        var bodies = new List<string>();
+        foreach (var id in textFieldIds)
+        {
+            if (valuesById.TryGetValue(id, out var value) && !string.IsNullOrWhiteSpace(value))
+                bodies.Add(value.Trim());
+        }
+
+        return string.Join("\n", bodies);
     }
 
     private static bool? TryGetBool(JsonElement element, string propertyName)

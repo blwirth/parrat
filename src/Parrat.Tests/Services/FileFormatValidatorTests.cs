@@ -1,3 +1,4 @@
+using Parrat.Tests.Helpers;
 using Parrat.Core.Helpers;
 using Parrat.Core.Services;
 using Xunit;
@@ -361,5 +362,22 @@ public class FileFormatValidatorTests
             dir = parent.FullName;
         }
         throw new InvalidOperationException("Could not find repo root");
+    }
+
+    [Fact]
+    public void ValidateHl7_MessagesRunningOnFromThePreviousSegment_IsValidAndSaysHowMany()
+    {
+        var result = FileFormatValidator.ValidateHl7(Hl7RunOnSample.Build(5));
+
+        Assert.True(result.IsValid);
+        Assert.StartsWith("4 messages do not start on a new line", result.Warnings[0]);
+    }
+
+    [Fact]
+    public void ValidateHl7_EveryMessageOnItsOwnLine_HasNoRunOnWarning()
+    {
+        var result = FileFormatValidator.ValidateHl7(Hl7RunOnSample.Build(3).Replace("^ABCMSH|", "^ABC\nMSH|"));
+
+        Assert.DoesNotContain(result.Warnings, w => w.Contains("do not start on a new line"));
     }
 }
