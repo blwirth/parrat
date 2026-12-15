@@ -19,3 +19,7 @@ release/
 docs/HL7-PID-Segment-Reference.md
 docs/NOAH-v2-API-Documentation.md
 docs/NOAH-v2-API-Reference.md
+# Flow canvas capture output
+mockups/**/shots/
+mockups/**/bin/
+mockups/**/obj/

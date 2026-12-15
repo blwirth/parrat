@@ -1,0 +1,157 @@
+SYNTHETIC TEST DATA - not a real pathology report, no real patients.
+
+Parkland Medical Center - Department of Pathology
+PATIENT: SAMPLE,ALICE M   ACCT: V00010001   DOB: 03/14/1958   AGE/SEX: 66/F   U: M100101
+SPEC# SP26-04011 COLL: 11/03/2026 RECD: 11/03/2026
+SURGICAL PATHOLOGY REPORT
+
+SPECIMEN SUBMITTED: Right breast, core biopsy
+
+FINAL DIAGNOSIS:
+Right breast, core biopsy:
+  - INVASIVE DUCTAL CARCINOMA, NOTTINGHAM GRADE 2.
+
+GROSS DESCRIPTION:
+Received in formalin labeled with the patient name and medical record number.
+The specimen is submitted entirely in one cassette.
+
+MICROSCOPIC DESCRIPTION:
+Sections show the findings summarized in the final diagnosis.
+
+Case Signed At
+Parkland Medical Center
+Electronically signed by the reporting pathologist
+Report status: FINAL
+End of report
+** CONTINUED ON NEXT PAGE **
+
+Parkland Medical Center - Department of Pathology
+PATIENT: EXAMPLE,ROBERT   ACCT: V00010002   BIRTH DATE: 07/22/1949   AGE/SEX: 77/M   MR#: M100102
+SPEC# SP26-04012 COLL: 11/03/2026 RECD: 11/03/2026
+SURGICAL PATHOLOGY REPORT
+
+SPECIMEN SUBMITTED: Prostate, needle biopsies
+
+FINAL DIAGNOSIS:
+Prostate, needle biopsies:
+  - PROSTATIC ADENOCARCINOMA, GLEASON SCORE 3+4=7.
+
+GROSS DESCRIPTION:
+Received in formalin labeled with the patient name and medical record number.
+The specimen is submitted entirely in one cassette.
+Additional section 1: no further abnormality identified.
+
+MICROSCOPIC DESCRIPTION:
+Sections show the findings summarized in the final diagnosis.
+
+Case Signed At
+Parkland Medical Center
+Electronically signed by the reporting pathologist
+Report status: FINAL
+End of report
+** CONTINUED ON NEXT PAGE **
+
+Parkland Medical Center - Department of Pathology
+PATIENT: TESTPATIENT,CAROL J   ACCT: V00010003   BIRTH DATE: 12/01/1971   AGE/SEX: 54/F   MR#: M100103
+SPEC# SP26-04019 COLL: 11/04/2026 RECD: 11/04/2026
+SURGICAL PATHOLOGY REPORT
+
+SPECIMEN SUBMITTED: Skin, left forearm, shave biopsy
+
+FINAL DIAGNOSIS:
+Skin, left forearm, shave biopsy:
+  - BASAL CELL CARCINOMA, NODULAR TYPE.
+
+GROSS DESCRIPTION:
+Received in formalin labeled with the patient name and medical record number.
+The specimen is submitted entirely in one cassette.
+Additional section 1: no further abnormality identified.
+Additional section 2: no further abnormality identified.
+
+MICROSCOPIC DESCRIPTION:
+Sections show the findings summarized in the final diagnosis.
+
+Case Signed At
+Parkland Medical Center
+Electronically signed by the reporting pathologist
+Report status: FINAL
+End of report
+** CONTINUED ON NEXT PAGE **
+
+Parkland Medical Center - Department of Pathology
+PATIENT: DEMO,DAVID   ACCT: V00010004   DOB: 05/09/1963   AGE/SEX: 63/M   U: M100104
+SPECIMEN: SP26-04023   COLLECTED 11/04/2026   RECD: 11/04/2026
+SURGICAL PATHOLOGY REPORT
+
+SPECIMEN SUBMITTED: Colon, sigmoid, polypectomy
+
+FINAL DIAGNOSIS:
+Colon, sigmoid, polypectomy:
+  - TUBULAR ADENOMA. NEGATIVE FOR HIGH GRADE DYSPLASIA.
+
+GROSS DESCRIPTION:
+Received in formalin labeled with the patient name and medical record number.
+The specimen is submitted entirely in one cassette.
+
+MICROSCOPIC DESCRIPTION:
+Sections show the findings summarized in the final diagnosis.
+
+Case Signed At
+Parkland Medical Center
+Electronically signed by the reporting pathologist
+Report status: FINAL
+End of report
+** CONTINUED ON NEXT PAGE **
+
+PATIENT: FICTIONAL,ERIN L   ACCT: V00010005   DOB: 09/30/1980   AGE/SEX: 46/F   U: M100105
+SPEC# SP26-04031 COLL: 11/05/2026 RECD: 11/05/2026
+SURGICAL PATHOLOGY REPORT
+
+SPECIMEN SUBMITTED: Thyroid, right lobe, lobectomy
+
+FINAL DIAGNOSIS:
+Thyroid, right lobe, lobectomy:
+  - PAPILLARY THYROID CARCINOMA, 1.2 CM.
+
+GROSS DESCRIPTION:
+Received in formalin labeled with the patient name and medical record number.
+The specimen is submitted entirely in one cassette.
+Additional section 1: no further abnormality identified.
+
+MICROSCOPIC DESCRIPTION:
+Sections show the findings summarized in the final diagnosis.
+
+Case Signed At
+Parkland Medical Center
+Electronically signed by the reporting pathologist
+Report status: FINAL
+End of report
+** CONTINUED ON NEXT PAGE **
+
+Parkland Medical Center - Department of Pathology
+PATIENT: PLACEHOLDER,FRANK   ACCT: V00010006   BIRTH DATE: 02/17/1955   AGE/SEX: 71/M   MR#: M100106
+SPEC# SP26-04040 COLL: 11/06/2026 RECD: 11/06/2026
+SURGICAL PATHOLOGY REPORT
+
+SPECIMEN SUBMITTED: Lung, right upper lobe, wedge resection
+
+FINAL DIAGNOSIS:
+Lung, right upper lobe, wedge resection:
+  - ADENOCARCINOMA, ACINAR PREDOMINANT, 1.8 CM.
+
+GROSS DESCRIPTION:
+Received in formalin labeled with the patient name and medical record number.
+The specimen is submitted entirely in one cassette.
+Additional section 1: no further abnormality identified.
+Additional section 2: no further abnormality identified.
+
+MICROSCOPIC DESCRIPTION:
+Sections show the findings summarized in the final diagnosis.
+
+Case Signed At
+Parkland Medical Center
+Electronically signed by the reporting pathologist
+Report status: FINAL
+End of report
+** CONTINUED ON NEXT PAGE **
+
