@@ -41,6 +41,7 @@ public partial class MainForm
     private IXlsxParserService _xlsxParserService = null!;
     private IEpathParserService _epathParserService = null!;
     private IFilterService _filterService = null!;
+    private ISpecimenSplitService _specimenSplitService = null!;
 
     /// <summary>
     /// Wires all menu item Click handlers to the appropriate handler methods.
@@ -69,6 +70,7 @@ public partial class MainForm
         mb.MnuAssign.Click += (s, e) => OnAssignUnified();
         mb.MenuItemFixObx31.Click += (s, e) => OnFixObx();
         mb.MenuItemRemoveEmptyObx5.Click += (s, e) => OnRemoveEmptyObx5();
+        mb.MenuItemSplitSpecimens.Click += (s, e) => OnSplitSpecimens();
         mb.MenuItemRemoveVariable.Click += (s, e) => OnRemoveVariable();
         mb.MnuRestoreVariable.Click += (s, e) => OnRestoreVariable();
         mb.MenuItemTrueMatches.Click += (s, e) => OnDedupTrueMatches();
@@ -537,6 +539,30 @@ public partial class MainForm
     }
 
     /// <summary>Remove Empty OBX-5 — removes OBX segments with empty OBX-5 values.</summary>
+    /// <summary>
+    /// Split Specimens: previews every message of the loaded HL7 file split
+    /// one specimen per message, then writes the split file.
+    /// </summary>
+    private void OnSplitSpecimens()
+    {
+        if (_state.Hl7Messages.Count == 0 || string.IsNullOrEmpty(_state.CurrentFilePath))
+        {
+            MessageBox.Show("No HL7 file loaded.", "Split Specimens", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+
+        try
+        {
+            using var form = new SplitSpecimensForm(_specimenSplitService, _state.Hl7Messages, _state.CurrentFilePath, _logger);
+            form.ShowDialog(this);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError("Split Specimens failed", "MODIFY_HL7", ex);
+            MessageBox.Show($"Error splitting specimens: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
+    }
+
     private void OnRemoveEmptyObx5()
     {
         if (_state.Hl7Messages.Count == 0)

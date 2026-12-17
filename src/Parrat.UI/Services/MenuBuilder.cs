@@ -53,6 +53,7 @@ public class MenuBuilder
     public ToolStripMenuItem MenuItemPrimaryKey { get; private set; } = null!;
     public ToolStripMenuItem MenuItemFixObx31 { get; private set; } = null!;
     public ToolStripMenuItem MenuItemRemoveEmptyObx5 { get; private set; } = null!;
+    public ToolStripMenuItem MenuItemSplitSpecimens { get; private set; } = null!;
     public ToolStripMenuItem MenuItemRemoveVariable { get; private set; } = null!;
     public ToolStripMenuItem MnuRestoreVariable { get; private set; } = null!;
 
@@ -257,6 +258,10 @@ public class MenuBuilder
         MenuItemRemoveEmptyObx5 = new ToolStripMenuItem("Remove Empty OBX 5");
         // Click handler wired by MainForm.Handlers.cs
         MnuModifyHl7.DropDownItems.Add(MenuItemRemoveEmptyObx5);
+
+        MenuItemSplitSpecimens = new ToolStripMenuItem("Split Specimens...");
+        // Click handler wired by MainForm.Handlers.cs
+        MnuModifyHl7.DropDownItems.Add(MenuItemSplitSpecimens);
 
         mnuEdit.DropDownItems.Add(MnuModifyHl7);
 

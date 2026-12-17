@@ -64,6 +64,7 @@ internal static class Program
         services.AddSingleton<IXmlFileService, XmlFileService>();
         services.AddSingleton<IHl7FileService, Hl7FileService>();
         services.AddSingleton<IObxService, ObxService>();
+        services.AddSingleton<ISpecimenSplitService, SpecimenSplitService>();
         services.AddSingleton<IConcatenateService, ConcatenateService>();
         services.AddSingleton<IConvertTxtService, ConvertTxtService>();
         services.AddSingleton<ISearchService, SearchService>();

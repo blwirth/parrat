@@ -50,7 +50,8 @@ public partial class MainForm : ParratFormBase
         ICsvImportService csvImportService,
         IXlsxParserService xlsxParserService,
         IEpathParserService epathParserService,
-        IFilterService filterService)
+        IFilterService filterService,
+        ISpecimenSplitService specimenSplitService)
     {
         _state = state;
         _menuBuilder = menuBuilder;
@@ -81,6 +82,7 @@ public partial class MainForm : ParratFormBase
         _xlsxParserService = xlsxParserService;
         _epathParserService = epathParserService;
         _filterService = filterService;
+        _specimenSplitService = specimenSplitService;
 
         InitializeComponent();
         InitializeMenu();
