@@ -1,0 +1,123 @@
+MSH|^~\&|DERMPATH|NEDA|NOAH|REGISTRY|20251103101500||ORU^R01|R25-1001|P|2.5.1
+PID|1||MRN1001^^^NEDA^MR||TESTPATIENT^ALPHA||19500102|F|||12 TEST ST^^PORTSMOUTH^NH^03801^USA^H||^PRN^PH^^1^603^5550100
+PV1|1|O|||||9999^TESTDOC^ALEX^^^^MD
+ORC|RE||R25-1001
+OBR|1||D25-1001-A|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|1|TX|22636-5^Clinical history^LN|1|CHANGING PIGMENTED LESION||||||F
+OBX|2|TX|22633-2^Nature of specimen^LN|1|SITE: LEFT UPPER BACK\.br\PROCEDURE: SHAVE||||||F
+OBX|3|TX|22634-0^Gross description^LN|1|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|4|TX|22637-3^Final diagnosis^LN|1|MALIGNANT MELANOMA IN SITU, LENTIGO MALIGNA TYPE, EXTENDING TO THE PERIPHERAL MARGIN.||||||F
+OBX|5|TX|22638-1^Comment^LN|1|Re-excision is recommended.||||||F
+OBR|2||D25-1001-B|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|6|TX|22636-5^Clinical history^LN|2|R/O CARCINOMA||||||F
+OBX|7|TX|22633-2^Nature of specimen^LN|2|SITE: RIGHT FOREARM\.br\PROCEDURE: PUNCH||||||F
+OBX|8|TX|22634-0^Gross description^LN|2|Received in formalin is a 0.4 cm punch biopsy of skin, 0.3 cm deep. Bisected and entirely submitted.||||||F
+OBX|9|TX|22637-3^Final diagnosis^LN|2|BASAL CELL CARCINOMA, NODULAR TYPE, EXTENDING TO THE DEEP MARGIN.||||||F
+OBR|3||D25-1001-C|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|10|TX|22636-5^Clinical history^LN|3|R/O SCC||||||F
+OBX|11|TX|22633-2^Nature of specimen^LN|3|SITE: LEFT CHEEK\.br\PROCEDURE: SHAVE||||||F
+OBX|12|TX|22634-0^Gross description^LN|3|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|13|TX|22637-3^Final diagnosis^LN|3|SEBORRHEIC KERATOSIS, IRRITATED.||||||F
+MSH|^~\&|DERMPATH|NEDA|NOAH|REGISTRY|20251103101500||ORU^R01|R25-1002|P|2.5.1
+PID|1||MRN1002^^^NEDA^MR||TESTPATIENT^BETA||19611212|M|||12 TEST ST^^PORTSMOUTH^NH^03801^USA^H||^PRN^PH^^1^603^5550100
+PV1|1|O|||||9999^TESTDOC^ALEX^^^^MD
+OBR|1||D25-1002-A|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|1|TX|22636-5^Clinical history^LN|1|R/O CARCINOMA||||||F
+OBX|2|TX|22633-2^Nature of specimen^LN|1|SITE: RIGHT TEMPLE\.br\PROCEDURE: SHAVE||||||F
+OBX|3|TX|22634-0^Gross description^LN|1|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|4|TX|22637-3^Final diagnosis^LN|1|SQUAMOUS CELL CARCINOMA IN SITU (BOWEN'S DISEASE), MARGINS FREE.||||||F
+MSH|^~\&|DERMPATH|NEDA|NOAH|REGISTRY|20251103101500||ORU^R01|R25-1003|P|2.5.1
+PID|1||MRN1003^^^NEDA^MR||TESTPATIENT^GAMMA||19440607|F|||12 TEST ST^^PORTSMOUTH^NH^03801^USA^H||^PRN^PH^^1^603^5550100
+PV1|1|O|||||9999^TESTDOC^ALEX^^^^MD
+OBR|1||D25-1003-A|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|1|TX|22636-5^Clinical history^LN|1|R/O CARCINOMA||||||F
+OBX|2|TX|22633-2^Nature of specimen^LN|1|SITE: NASAL TIP\.br\PROCEDURE: SHAVE||||||F
+OBX|3|TX|22634-0^Gross description^LN|1|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|4|TX|22637-3^Final diagnosis^LN|1|BASAL CELL CARCINOMA, SUPERFICIAL AND NODULAR TYPES.||||||F
+OBR|2||D25-1003-B|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|5|TX|22636-5^Clinical history^LN|2|R/O CARCINOMA||||||F
+OBX|6|TX|22633-2^Nature of specimen^LN|2|B. RIGHT SHOULDER\.br\PROCEDURE: SHAVE||||||F
+OBX|7|TX|22634-0^Gross description^LN|2|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|8|TX|22637-3^Final diagnosis^LN|2|DYSPLASTIC NEVUS WITH MODERATE ATYPIA.||||||F
+MSH|^~\&|DERMPATH|NEDA|NOAH|REGISTRY|20251103101500||ORU^R01|R25-1004|P|2.5.1
+PID|1||MRN1004^^^NEDA^MR||TESTPATIENT^DELTA||19580320|M|||12 TEST ST^^PORTSMOUTH^NH^03801^USA^H||^PRN^PH^^1^603^5550100
+PV1|1|O|||||9999^TESTDOC^ALEX^^^^MD
+ORC|RE||R25-1004-A
+OBR|1||D25-1004-A|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|1|TX|22636-5^Clinical history^LN|1|R/O CARCINOMA||||||F
+OBX|2|TX|22633-2^Nature of specimen^LN|1|SITE: LEFT UPPER ARM\.br\PROCEDURE: EXCISION||||||F
+OBX|3|TX|22634-0^Gross description^LN|1|Received in formalin is an ellipse of skin measuring 2.1 x 0.8 x 0.5 cm with a central scar. Margins inked; serially sectioned and entirely submitted.||||||F
+OBX|4|TX|22637-3^Final diagnosis^LN|1|RESIDUAL MELANOMA IN SITU. MARGINS FREE, CLOSEST 0.4 CM.||||||F
+ORC|RE||R25-1004-B
+OBR|2||D25-1004-B|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|5|TX|22636-5^Clinical history^LN|2|R/O CARCINOMA||||||F
+OBX|6|TX|22633-2^Nature of specimen^LN|2|SITE: SCALP, VERTEX\.br\PROCEDURE: SHAVE||||||F
+OBX|7|TX|22634-0^Gross description^LN|2|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|8|TX|22637-3^Final diagnosis^LN|2|ACTINIC KERATOSIS.||||||F
+MSH|^~\&|DERMPATH|NEDA|NOAH|REGISTRY|20251103101500||ORU^R01|R25-1005|P|2.5.1
+PID|1||MRN1005^^^NEDA^MR||TESTPATIENT^EPSILON||19721015|F|||12 TEST ST^^PORTSMOUTH^NH^03801^USA^H||^PRN^PH^^1^603^5550100
+PV1|1|O|||||9999^TESTDOC^ALEX^^^^MD
+OBR|1||D25-1005-A|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|1|TX|22636-5^Clinical history^LN|1|R/O CARCINOMA||||||F
+OBX|2|TX|22633-2^Nature of specimen^LN|1|SITE: RIGHT CALF\.br\PROCEDURE: PUNCH||||||F
+OBX|3|TX|22634-0^Gross description^LN|1|Received in formalin is a 0.4 cm punch biopsy of skin, 0.3 cm deep. Bisected and entirely submitted.||||||F
+OBX|4|TX|22637-3^Final diagnosis^LN|1|INVASIVE MALIGNANT MELANOMA, BRESLOW THICKNESS 0.6 MM, CLARK LEVEL III.||||||F
+OBR|2||D25-1005-B|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|5|TX|22636-5^Clinical history^LN|2|R/O CARCINOMA||||||F
+OBX|6|TX|22633-2^Nature of specimen^LN|2|SITE: LEFT CALF\.br\PROCEDURE: PUNCH||||||F
+OBX|7|TX|22634-0^Gross description^LN|2|Received in formalin is a 0.4 cm punch biopsy of skin, 0.3 cm deep. Bisected and entirely submitted.||||||F
+MSH|^~\&|DERMPATH|NEDA|NOAH|REGISTRY|20251103101500||ORU^R01|R25-1006|P|2.5.1
+PID|1||MRN1006^^^NEDA^MR||TESTPATIENT^ZETA||19390808|M|||12 TEST ST^^PORTSMOUTH^NH^03801^USA^H||^PRN^PH^^1^603^5550100
+PV1|1|O|||||9999^TESTDOC^ALEX^^^^MD
+OBR|1||D25-1006-A|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|1|TX|22636-5^Clinical history^LN|1|R/O CARCINOMA||||||F
+OBX|2|TX|22633-2^Nature of specimen^LN|1|SITE: LEFT TEMPLE\.br\PROCEDURE: SHAVE||||||F
+OBX|3|TX|22634-0^Gross description^LN|1|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|4|TX|22637-3^Final diagnosis^LN|1|BASAL CELL CARCINOMA, NODULAR TYPE.||||||F
+OBR|2||D25-1006-B|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|5|TX|22636-5^Clinical history^LN|2|R/O CARCINOMA||||||F
+OBX|6|TX|22633-2^Nature of specimen^LN|2|SITE: RIGHT TEMPLE\.br\PROCEDURE: SHAVE||||||F
+OBX|7|TX|22634-0^Gross description^LN|2|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|8|TX|22637-3^Final diagnosis^LN|2|ACTINIC KERATOSIS.||||||F
+OBR|3||D25-1006-C|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|9|TX|22636-5^Clinical history^LN|3|R/O CARCINOMA||||||F
+OBX|10|TX|22633-2^Nature of specimen^LN|3|SITE: NASAL BRIDGE\.br\PROCEDURE: SHAVE||||||F
+OBX|11|TX|22634-0^Gross description^LN|3|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|12|TX|22637-3^Final diagnosis^LN|3|BASAL CELL CARCINOMA, INFILTRATIVE TYPE.||||||F
+OBR|4||D25-1006-D|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|13|TX|22636-5^Clinical history^LN|4|R/O CARCINOMA||||||F
+OBX|14|TX|22633-2^Nature of specimen^LN|4|SITE: RIGHT EAR, HELIX\.br\PROCEDURE: SHAVE||||||F
+OBX|15|TX|22634-0^Gross description^LN|4|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|16|TX|22637-3^Final diagnosis^LN|4|SQUAMOUS CELL CARCINOMA, WELL DIFFERENTIATED.||||||F
+OBR|5||D25-1006-E|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|17|TX|22636-5^Clinical history^LN|5|R/O CARCINOMA||||||F
+OBX|18|TX|22633-2^Nature of specimen^LN|5|SITE: UPPER BACK, MIDLINE\.br\PROCEDURE: PUNCH||||||F
+OBX|19|TX|22634-0^Gross description^LN|5|Received in formalin is a 0.4 cm punch biopsy of skin, 0.3 cm deep. Bisected and entirely submitted.||||||F
+OBX|20|TX|22637-3^Final diagnosis^LN|5|COMPOUND NEVUS.||||||F
+OBR|6||D25-1006-F|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|21|TX|22636-5^Clinical history^LN|6|R/O CARCINOMA||||||F
+OBX|22|TX|22633-2^Nature of specimen^LN|6|SITE: LEFT DORSAL HAND\.br\PROCEDURE: SHAVE||||||F
+OBX|23|TX|22634-0^Gross description^LN|6|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|24|TX|22637-3^Final diagnosis^LN|6|SQUAMOUS CELL CARCINOMA IN SITU.||||||F
+MSH|^~\&|DERMPATH|NEDA|NOAH|REGISTRY|20251103101500||ORU^R01|R25-1007|P|2.5.1
+PID|1||MRN1007^^^NEDA^MR||TESTPATIENT^ETA||19661130|F|||12 TEST ST^^PORTSMOUTH^NH^03801^USA^H||^PRN^PH^^1^603^5550100
+PV1|1|O|||||9999^TESTDOC^ALEX^^^^MD
+OBR|1||D25-1007-A|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|1|TX|22636-5^Clinical history^LN|1|R/O CARCINOMA||||||F
+OBX|2|TX|22633-2^Nature of specimen^LN|1|SITE: RIGHT UPPER CHEST\.br\PROCEDURE: SHAVE||||||F
+OBX|3|TX|22634-0^Gross description^LN|1|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|4|TX|22637-3^Final diagnosis^LN|1|MALIGNANT MELANOMA IN SITU.||||||F
+OBR|2||D25-1007-B|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|5|TX|22636-5^Clinical history^LN|2|R/O CARCINOMA||||||F
+OBX|6|TX|22633-2^Nature of specimen^LN|2|SITE: LEFT FLANK\.br\PROCEDURE: SHAVE||||||F
+OBX|7|TX|22634-0^Gross description^LN|2|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
+OBX|8|TX|22637-3^Final diagnosis^LN|2|BENIGN INTRADERMAL NEVUS.||||||F
+NTE|1|L|Electronically signed out by ALEX TESTDOC, MD on 11/03/2025.
+MSH|^~\&|DERMPATH|NEDA|NOAH|REGISTRY|20251103101500||ORU^R01|R25-1008|P|2.5.1
+PID|1||MRN1008^^^NEDA^MR||TESTPATIENT^THETA||19801225|M|||12 TEST ST^^PORTSMOUTH^NH^03801^USA^H||^PRN^PH^^1^603^5550100
+PV1|1|O|||||9999^TESTDOC^ALEX^^^^MD
+OBR|1||D25-1008-A|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|1|TX|22636-5^Clinical history^LN|1|R/O CARCINOMA||||||F
+OBX|2|TX|22633-2^Nature of specimen^LN|1|SITE: LEFT POSTERIOR NECK\.br\PROCEDURE: PUNCH||||||F
+OBX|3|TX|22634-0^Gross description^LN|1|Received in formalin is a 0.4 cm punch biopsy of skin, 0.3 cm deep. Bisected and entirely submitted.||||||F
+OBX|4|TX|22637-3^Final diagnosis^LN|1|LICHENOID KERATOSIS.||||||F
