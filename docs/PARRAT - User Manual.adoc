@@ -490,6 +490,26 @@ This function removes these lines so records process faster in NOAH and other do
 NOAH automatically removes empty segments when outputting to XML. HL7 records are not truncated by NOAH, so this feature is only useful when outputting to HL7.
 ====
 
+==== Splitting Specimens
+
+A pathology report can describe several specimens, each in its own OBR group. To give NOAH one specimen per message, select *Split Specimens...* from the *Modify HL7* submenu.
+
+The preview lists every message in the loaded file, with its specimen count, its result and the SITE: line of each specimen. Select a message, or step through them with *Previous* and *Next* (or Page Up and Page Down), to see how it is split:
+
+- *Source Message* shows the message as loaded. Each line is colored by the message it goes into. Grey lines marked *All* (the MSH, PID and other segments before the first OBR) go into every message; specimen lines are marked with their specimen number.
+- *Messages Written* shows the messages that will be written, in the same colors. Fields the split rewrites are shown in bold red.
+
+Use *Show* to list only the messages that are split, kept whole or have one specimen.
+
+Each specimen message gets the original control ID (MSH-10) with a `-1`, `-2` suffix, OBR-1 set to 1 and its OBX segments renumbered from 1. When every OBR has its own ORC, the ORC goes with its specimen.
+
+A message is not split, and is written unchanged, when:
+
+- it has one specimen, or
+- one of its specimens has no SITE: line or no diagnosis. These messages are shaded in the list, with the reason, and the specimen is shown in red.
+
+Select *Write Split File...* to save the result. The default name is the loaded file's name with `_by_specimen` added. The loaded file is never overwritten.
+
 === Modifying XML Variables
 
 XML modification tools are available under *Edit* > *Modify XML*. This submenu is enabled only when an XML file is loaded.
