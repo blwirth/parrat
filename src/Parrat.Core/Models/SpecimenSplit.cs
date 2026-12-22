@@ -9,7 +9,7 @@ public enum SpecimenSplitOutcome
     /// <summary>One specimen (or none): copied unchanged.</summary>
     Single,
 
-    /// <summary>Several specimens, but one has no SITE: line or no diagnosis: copied unchanged.</summary>
+    /// <summary>Several specimens, but one has no site or no diagnosis: copied unchanged.</summary>
     KeptWhole
 }
 
@@ -49,13 +49,13 @@ public sealed record SpecimenSplitMessage(
     IReadOnlyList<SpecimenSplitSourceLine> Source,
     IReadOnlyList<SpecimenSplitOutput> Outputs)
 {
-    /// <summary>Each specimen's SITE: line, in order; blank where it has none.</summary>
+    /// <summary>Each specimen's site (its SITE: line, else its 22633-2 text), in order; blank where it has none.</summary>
     public IReadOnlyList<string> Sites { get; init; } = Array.Empty<string>();
 
     /// <summary>For a message kept whole: the specimen that stopped the split.</summary>
     public int ProblemSpecimen { get; init; }
 
-    /// <summary>For a message kept whole: why, such as "no SITE: line".</summary>
+    /// <summary>For a message kept whole: why, such as "no site".</summary>
     public string Problem { get; init; } = "";
 }
 

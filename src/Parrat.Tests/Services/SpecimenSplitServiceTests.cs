@@ -70,14 +70,47 @@ public class SpecimenSplitServiceTests
     }
 
     [Fact]
-    public void Plan_KeepsWholeAMessageWithASpecimenWithoutASiteLine()
+    public void Plan_KeepsWholeAMessageWithASpecimenWithoutASite()
     {
-        var message = Assert.Single(_service.Plan(Load(Message("R25-3", Specimen(1, 1), Specimen(2, 4, "RIGHT ARM", siteLine: false)))).Messages);
+        var noSite = Specimen(2, 4).Where(l => !l.Contains("22633-2")).ToArray();
+        var message = Assert.Single(_service.Plan(Load(Message("R25-3", Specimen(1, 1), noSite))).Messages);
 
         Assert.Equal(SpecimenSplitOutcome.KeptWhole, message.Outcome);
-        Assert.Equal((2, "no SITE: line"), (message.ProblemSpecimen, message.Problem));
+        Assert.Equal((2, "no site"), (message.ProblemSpecimen, message.Problem));
         Assert.Equal("R25-3", Assert.Single(message.Outputs).ControlId);
         Assert.Equal(new[] { "LEFT UPPER BACK", "" }, message.Sites);
+    }
+
+    [Fact]
+    public void Plan_TakesTheSiteTextWhenThereIsNoSiteLabel()
+    {
+        var message = Assert.Single(_service.Plan(Load(Message("R25-5", Specimen(1, 1), Specimen(2, 4, "B. RIGHT ARM", siteLine: false)))).Messages);
+
+        Assert.Equal(SpecimenSplitOutcome.Split, message.Outcome);
+        Assert.Equal(new[] { "LEFT UPPER BACK", "RIGHT ARM" }, message.Outputs.Select(o => o.Site));
+    }
+
+    [Fact]
+    public void Plan_SplitsApdermsSiteLinesThatNameTheProcedureFirst()
+    {
+        static string[] ApdSpecimen(int set, string site) => new[]
+        {
+            $"OBR|{set}||AP25-100|88305^Surgical path|||20251103",
+            $"OBX|1|TX|22633-2^Path Report.Site of origin^LN|1|{site}||",
+            "OBX|2|TX|22634-0^Path Report.Gross observation^LN|1|Received is a shave.||",
+            "OBX|3|TX|22637-3^Path Report.Final diagnosis^LN|1|BASAL CELL CARCINOMA||"
+        };
+        var source = new[] { "MSH|^~\\&|NovoPath|APDerm^22D0687234^CLIA|REG|STATE|20251103||ORU^R01|AP25-100|P|2.5.1", Pid }
+            .Concat(ApdSpecimen(1, "A. Excision: left anterior shoulder, Skin"))
+            .Concat(ApdSpecimen(2, "B. Biopsy by Shave Method: left superior medial upper back, Skin.")).ToArray();
+
+        var message = Assert.Single(_service.Plan(Load(source)).Messages);
+
+        Assert.Equal(SpecimenSplitOutcome.Split, message.Outcome);
+        Assert.Equal(new[] { "AP25-100-1", "AP25-100-2" }, message.Outputs.Select(o => o.ControlId));
+        Assert.Equal(new[] { "Excision: left anterior shoulder, Skin", "Biopsy by Shave Method: left superior medial upper back, Skin" },
+            message.Outputs.Select(o => o.Site));
+        Assert.Equal(6, message.Outputs[1].Lines.Count);
     }
 
     [Fact]

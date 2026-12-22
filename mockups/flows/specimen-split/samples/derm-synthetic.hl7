@@ -36,7 +36,7 @@ OBX|3|TX|22634-0^Gross description^LN|1|Received in formalin labeled with the pa
 OBX|4|TX|22637-3^Final diagnosis^LN|1|BASAL CELL CARCINOMA, SUPERFICIAL AND NODULAR TYPES.||||||F
 OBR|2||D25-1003-B|88305^Surgical pathology, skin^CPT|||20251031|||||||||9999^TESTDOC^ALEX^^^^MD
 OBX|5|TX|22636-5^Clinical history^LN|2|R/O CARCINOMA||||||F
-OBX|6|TX|22633-2^Nature of specimen^LN|2|B. RIGHT SHOULDER\.br\PROCEDURE: SHAVE||||||F
+OBX|6|TX|22633-2^Nature of specimen^LN|2|||||||F
 OBX|7|TX|22634-0^Gross description^LN|2|Received in formalin labeled with the patient's name is a tan-pink shave of skin measuring 0.6 x 0.5 x 0.1 cm. The specimen is inked, bisected and entirely submitted in one cassette.||||||F
 OBX|8|TX|22637-3^Final diagnosis^LN|2|DYSPLASTIC NEVUS WITH MODERATE ATYPIA.||||||F
 MSH|^~\&|DERMPATH|NEDA|NOAH|REGISTRY|20251103101500||ORU^R01|R25-1004|P|2.5.1
@@ -121,3 +121,14 @@ OBX|1|TX|22636-5^Clinical history^LN|1|R/O CARCINOMA||||||F
 OBX|2|TX|22633-2^Nature of specimen^LN|1|SITE: LEFT POSTERIOR NECK\.br\PROCEDURE: PUNCH||||||F
 OBX|3|TX|22634-0^Gross description^LN|1|Received in formalin is a 0.4 cm punch biopsy of skin, 0.3 cm deep. Bisected and entirely submitted.||||||F
 OBX|4|TX|22637-3^Final diagnosis^LN|1|LICHENOID KERATOSIS.||||||F
+MSH|^~\&|NovoPath|APDerm^22D0687234^CLIA|NOAH|REGISTRY|20251104091500||ORU^R01|AP25-2001|P|2.5.1
+PID|1||MRN2001^^^APD^MR||TESTPATIENT^IOTA||19620815|F
+PV1|1|O
+OBR|1||AP25-2001|88305^Surgical pathology, skin^CPT|||20251102|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|1|TX|22633-2^Path Report.Site of origin^LN|1|A. Excision: left anterior shoulder, Skin||
+OBX|2|TX|22634-0^Path Report.Gross observation^LN|1|Received in formalin is a 2.4 x 1.0 x 0.5 cm ellipse of skin.||
+OBX|3|TX|22637-3^Path Report.Final diagnosis^LN|1|BASAL CELL CARCINOMA, NODULAR TYPE. MARGINS FREE.||
+OBR|2||AP25-2001|88305^Surgical pathology, skin^CPT|||20251102|||||||||9999^TESTDOC^ALEX^^^^MD
+OBX|1|TX|22633-2^Path Report.Site of origin^LN|1|B. Biopsy by Shave Method: left superior medial upper back, Skin.||
+OBX|2|TX|22634-0^Path Report.Gross observation^LN|1|Received in formalin is a 0.6 x 0.5 x 0.1 cm shave of skin.||
+OBX|3|TX|22637-3^Path Report.Final diagnosis^LN|1|MELANOMA IN SITU, EXTENDING TO THE PERIPHERAL MARGIN.||

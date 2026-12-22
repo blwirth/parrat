@@ -45,7 +45,7 @@ internal static class Program
 
     private static async Task Run(string samples)
     {
-        var source = Path.Combine(samples, "neda-synthetic.hl7");
+        var source = Path.Combine(samples, "derm-synthetic.hl7");
         foreach (var old in Directory.GetFiles(samples, "*_by_specimen.hl7")) File.Delete(old);
 
         var files = new Hl7FileService(new Hl7Parser());
@@ -68,6 +68,11 @@ internal static class Program
             Shot(form, name);
             next.PerformClick();
         }
+
+        // The last two: one specimen (skipped), then APDerm's procedure-first site lines.
+        next.PerformClick();
+        await Task.Delay(500);
+        Shot(form, "apderm");
 
         show.SelectedIndex = 2;
         await Task.Delay(500);

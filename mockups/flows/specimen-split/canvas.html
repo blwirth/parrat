@@ -65,14 +65,15 @@ const FLOW = {
     { id: 'split', name: 'Split into 3', at: [0, 0] },
     { id: 'kept-whole', name: 'Kept whole only', at: [1, 0] },
     { id: 'single', name: 'One specimen', at: [0, 1] },
-    { id: 'no-site', name: 'Kept whole: no SITE:', at: [0, 2] },
+    { id: 'no-site', name: 'Kept whole: no site', at: [0, 2] },
     { id: 'orc-each', name: 'ORC with each OBR', at: [0, 3] },
     { id: 'no-dx', name: 'Kept whole: no diagnosis', at: [0, 4] },
     { id: 'six', name: 'Six specimens', at: [0, 5] },
     { id: 'trailing', name: 'Segment after the last specimen', at: [0, 6] },
-    { id: 'save', name: 'Save as', at: [0, 7] },
-    { id: 'complete', name: 'Written', at: [0, 8] },
-    { id: 'already-split', name: 'Split file opened', at: [0, 9] }
+    { id: 'apderm', name: 'APDerm site lines', at: [0, 7] },
+    { id: 'save', name: 'Save as', at: [0, 8] },
+    { id: 'complete', name: 'Written', at: [0, 9] },
+    { id: 'already-split', name: 'Split file opened', at: [0, 10] }
   ],
   edges: [
     { from: 'split', to: 'kept-whole', label: 'Show: Kept whole' },
@@ -82,7 +83,8 @@ const FLOW = {
     { from: 'orc-each', to: 'no-dx', label: 'Next' },
     { from: 'no-dx', to: 'six', label: 'Next' },
     { from: 'six', to: 'trailing', label: 'Next' },
-    { from: 'trailing', to: 'save', label: 'Write Split File' },
+    { from: 'trailing', to: 'apderm', label: 'Next' },
+    { from: 'apderm', to: 'save', label: 'Write Split File' },
     { from: 'save', to: 'complete', label: 'Save' },
     { from: 'complete', to: 'already-split', label: 'Open the split file' }
   ]

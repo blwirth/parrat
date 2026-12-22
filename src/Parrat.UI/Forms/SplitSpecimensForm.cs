@@ -290,7 +290,7 @@ public class SplitSpecimensForm : ParratFormBase
         {
             int index = _gridMessages.Rows.Add(
                 message.Number, message.ControlId, message.Patient, message.Specimens, Result(message), Writes(message),
-                string.Join("; ", message.Sites.Select((site, i) => $"{i + 1}. {(site.Length > 0 ? site : "(no SITE:)")}")));
+                string.Join("; ", message.Sites.Select((site, i) => $"{i + 1}. {(site.Length > 0 ? site : "(no site)")}")));
             var row = _gridMessages.Rows[index];
             row.Tag = message;
             if (message.Outcome == SpecimenSplitOutcome.KeptWhole)
@@ -376,7 +376,7 @@ public class SplitSpecimensForm : ParratFormBase
         foreach (var output in message.Outputs)
         {
             if (rows.Count > 0) rows.Add(new PaneRow("", "", SystemColors.Window));
-            var site = output.Site.Length > 0 ? output.Site : "(no SITE:)";
+            var site = output.Site.Length > 0 ? output.Site : "(no site)";
             rows.Add(new PaneRow("", $"#{output.Number}  {output.ControlId}  {site}", HeaderBack(output.Specimen), Header: true));
             foreach (var line in output.Lines)
             {

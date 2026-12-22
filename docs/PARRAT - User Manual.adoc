@@ -494,7 +494,7 @@ NOAH automatically removes empty segments when outputting to XML. HL7 records ar
 
 A pathology report can describe several specimens, each in its own OBR group. To give NOAH one specimen per message, select *Split Specimens...* from the *Modify HL7* submenu.
 
-The preview lists every message in the loaded file, with its specimen count, its result and the SITE: line of each specimen. Select a message, or step through them with *Previous* and *Next* (or Page Up and Page Down), to see how it is split:
+The preview lists every message in the loaded file, with its specimen count, its result and the site of each specimen. Select a message, or step through them with *Previous* and *Next* (or Page Up and Page Down), to see how it is split:
 
 - *Source Message* shows the message as loaded. Each line is colored by the message it goes into. Grey lines marked *All* (the MSH, PID and other segments before the first OBR) go into every message; specimen lines are marked with their specimen number.
 - *Messages Written* shows the messages that will be written, in the same colors. Fields the split rewrites are shown in bold red.
@@ -506,7 +506,9 @@ Each specimen message gets the original control ID (MSH-10) with a `-1`, `-2` su
 A message is not split, and is written unchanged, when:
 
 - it has one specimen, or
-- one of its specimens has no SITE: line or no diagnosis. These messages are shaded in the list, with the reason, and the specimen is shown in red.
+- one of its specimens has no site or no diagnosis. These messages are shaded in the list, with the reason, and the specimen is shown in red.
+
+A specimen's site is its SITE: line in the Nature of Specimen (22633-2) OBX, as NEDA sends it. When there is no SITE: label, the text of that OBX is the site, without the specimen letter: APDerm's `A. Excision: left anterior shoulder, Skin` is shown as `Excision: left anterior shoulder, Skin`.
 
 Select *Write Split File...* to save the result. The default name is the loaded file's name with `_by_specimen` added. The loaded file is never overwritten.
 

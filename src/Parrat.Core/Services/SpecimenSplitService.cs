@@ -14,7 +14,9 @@ namespace Parrat.Core.Services;
 /// the next OBR. When every OBR has an ORC just before it, the ORC goes with
 /// its OBR. MSH-10 gets -1, -2... added; OBR-1 and OBX-1 are numbered from 1.
 /// A message with one specimen is copied unchanged, and so is one where a
-/// specimen has no SITE: line or no diagnosis.
+/// specimen has no site or no diagnosis. The site is the specimen's SITE:
+/// line (NEDA), else the text of its 22633-2 OBX (APDerm: "A. Excision:
+/// left anterior shoulder, Skin").
 ///
 /// Ported from PARRAT_Specimen_Split.ps1. CAPS puts a report back together
 /// from the MSH-10 suffix, so the -1, -2 form must not change.
@@ -28,6 +30,8 @@ public class SpecimenSplitService : ISpecimenSplitService
     private const string NewLine = "\r\n";
 
     private static readonly Regex SiteLine = new(@"(?<![A-Za-z])(?i:SITE)\s*:\s*(?<v>[^\\|]*)", RegexOptions.Compiled);
+    private static readonly Regex Escape = new(@"\\[^\\|]*\\", RegexOptions.Compiled);
+    private static readonly Regex SpecimenLetter = new(@"^[A-Z]\s*[.)]\s+", RegexOptions.Compiled);
 
     public SpecimenSplitPlan Plan(IReadOnlyList<Hl7Message> messages)
     {
@@ -65,9 +69,10 @@ public class SpecimenSplitService : ISpecimenSplitService
             for (int s = starts[k]; s < end; s++) specimenOf[s] = k + 1;
         }
         var sourceLines = segments.Select((text, s) => new SpecimenSplitSourceLine(text, specimenOf[s])).ToList();
-        var sites = Enumerable.Range(1, starts.Count)
-            .Select(k => segments.Where((_, s) => specimenOf[s] == k).Select(Site).FirstOrDefault(v => v.Length > 0) ?? "")
+        var specimenSites = Enumerable.Range(1, starts.Count)
+            .Select(k => SpecimenSite(segments.Where((_, s) => specimenOf[s] == k)))
             .ToList();
+        var sites = specimenSites.Select(site => site.Text).ToList();
 
         if (obrAt.Count < 2)
         {
@@ -75,11 +80,11 @@ public class SpecimenSplitService : ISpecimenSplitService
                 new[] { Unchanged(segments, writtenBefore + 1, controlId) }) { Sites = sites };
         }
 
-        // Left whole unless every specimen has its own SITE: line and diagnosis.
+        // Left whole unless every specimen has its own site and diagnosis.
         for (int k = 1; k <= starts.Count; k++)
         {
             var obx = segments.Where((_, s) => specimenOf[s] == k && segments[s].StartsWith("OBX|", StringComparison.Ordinal)).ToList();
-            string problem = !obx.Any(o => InSection(o, SiteSection) && SiteLine.IsMatch(o)) ? "no SITE: line"
+            string problem = !specimenSites[k - 1].Found ? "no site"
                 : !obx.Any(o => DiagnosisSections.Any(d => InSection(o, d))) ? "no diagnosis"
                 : "";
             if (problem.Length == 0) continue;
@@ -107,7 +112,6 @@ public class SpecimenSplitService : ISpecimenSplitService
             }
 
             int obxNumber = 0;
-            var site = "";
             for (int s = 0; s < segments.Count; s++)
             {
                 if (specimenOf[s] != k) continue;
@@ -119,7 +123,6 @@ public class SpecimenSplitService : ISpecimenSplitService
                 else if (segment.StartsWith("OBX|", StringComparison.Ordinal))
                 {
                     lines.Add(Rewrite(segment, SetId, (++obxNumber).ToString(), shared: false));
-                    if (site.Length == 0) site = Site(segment);
                 }
                 else
                 {
@@ -127,14 +130,14 @@ public class SpecimenSplitService : ISpecimenSplitService
                 }
             }
 
-            outputs.Add(new SpecimenSplitOutput(writtenBefore + k, k, id, site, lines));
+            outputs.Add(new SpecimenSplitOutput(writtenBefore + k, k, id, sites[k - 1], lines));
         }
 
         return new SpecimenSplitMessage(number, controlId, patient, obrAt.Count, SpecimenSplitOutcome.Split, sourceLines, outputs) { Sites = sites };
     }
 
     private static SpecimenSplitOutput Unchanged(IReadOnlyList<string> segments, int number, string controlId) =>
-        new(number, 0, controlId, segments.Select(Site).FirstOrDefault(s => s.Length > 0) ?? "",
+        new(number, 0, controlId, SpecimenSite(segments).Text,
             segments.Select(s => new SpecimenSplitOutputLine(s, Shared: false)).ToList());
 
     /// <summary>
@@ -160,11 +163,26 @@ public class SpecimenSplitService : ISpecimenSplitService
     private static bool InSection(string obx, string code) =>
         Field(obx, 3).Split('^')[0] == code;
 
-    private static string Site(string segment)
+    /// <summary>
+    /// The specimen's site: its SITE: line, else the first text in its 22633-2
+    /// OBX, up to an escape such as \.br\ and without the specimen letter.
+    /// Found is false when the specimen has neither.
+    /// </summary>
+    private static (bool Found, string Text) SpecimenSite(IEnumerable<string> segments)
     {
-        if (!segment.StartsWith("OBX|", StringComparison.Ordinal) || !InSection(segment, SiteSection)) return "";
-        var match = SiteLine.Match(segment);
-        return match.Success ? match.Groups["v"].Value.Trim() : "";
+        var siteObx = segments.Where(s => s.StartsWith("OBX|", StringComparison.Ordinal) && InSection(s, SiteSection)).ToList();
+        foreach (var obx in siteObx)
+        {
+            var match = SiteLine.Match(obx);
+            if (match.Success) return (true, match.Groups["v"].Value.Trim());
+        }
+        foreach (var obx in siteObx)
+        {
+            var text = Escape.Split(Field(obx, 5)).Select(t => t.Trim()).FirstOrDefault(t => t.Length > 0) ?? "";
+            text = SpecimenLetter.Replace(text, "").TrimEnd('.', ',', ';', ' ');
+            if (text.Length > 0) return (true, text);
+        }
+        return (false, "");
     }
 
     private static string Patient(Hl7Message message) =>
